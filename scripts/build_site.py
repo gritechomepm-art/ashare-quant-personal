@@ -1,5 +1,7 @@
 """Copy only public site assets and market data; never deploy local private positions."""
 from pathlib import Path
+import os
+import re
 import shutil
 import subprocess
 from core import BASE
@@ -19,7 +21,11 @@ def main():
     shutil.copy2(BASE/'index.html', site/'app.html')
     # Restrict only the public screening UI. Source strategy JS is immutable.
     app_path=site/'app.html'
-    app_path.write_text(patch_full_app_for_mainboard(app_path.read_text(encoding='utf-8')),
+    app_html = patch_full_app_for_mainboard(app_path.read_text(encoding='utf-8'))
+    worker_origin = os.environ.get('ASHARE_QUOTE_WORKER_ORIGIN', '').strip()
+    if worker_origin and not re.fullmatch(r'https://ashare-eod-watchdog\.[a-z0-9-]+\.workers\.dev', worker_origin):
+        raise ValueError('Invalid ASHARE_QUOTE_WORKER_ORIGIN')
+    app_path.write_text(app_html.replace('data-quote-worker=""', f'data-quote-worker="{worker_origin}"'),
                         encoding='utf-8')
     shutil.copy2(BASE/'mobile.html', site/'index.html')
     (site/'assets').mkdir()
