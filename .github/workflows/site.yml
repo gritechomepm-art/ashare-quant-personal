@@ -39,6 +39,8 @@ jobs:
           PY
           node --check /tmp/ashare-index.js
       - run: python scripts/build_site.py
+        env:
+          ASHARE_QUOTE_WORKER_ORIGIN: ${{ vars.ASHARE_QUOTE_WORKER_ORIGIN }}
       - uses: actions/configure-pages@v5
         with:
           enablement: true
