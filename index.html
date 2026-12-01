@@ -52,7 +52,7 @@
 <div class="card"><div class="formrow"><div class="field"><label for="detailCode">股票代码 / 名称</label><input id="detailCode" class="input" list="stockOptions" placeholder="例如 000708 或 平安银行" autocomplete="off"/></div><button class="btn primary" id="analyzeCode">分析</button><button class="btn soft" id="detailStar">☆ 自选</button></div><div class="divider"></div><div id="detailContent" class="empty"><b>输入股票代码</b>点击分析，读取云端历史日线；没有完整数据会如实提示。</div></div>
 </section>
 <section class="details" id="watch"><div class="hrow"><h2>我的自选股</h2><span>仅存于本机</span></div><div class="card"><div class="formrow"><div class="field"><label for="watchCode">股票代码 / 名称</label><input id="watchCode" class="input" list="stockOptions" placeholder="输入代码或股票名称" autocomplete="off" /></div><button class="btn primary" id="watchAdd">添加</button><button class="btn" id="watchRefresh">刷新行情</button></div><p class="hint" id="watchNote">自选股只保存在本机。盘中行情仅覆盖盘后筛出的高分候选；其他股票仍可查看已发布的日线，不保证有盘中报价。</p><div id="watchList" class="empty"><b>暂无自选股</b>添加股票后，联网即可看到最近采集快照。</div></div></section>
-<section class="details" id="positions"><div class="hrow"><h2>模拟持仓</h2><span>手机浏览器私有数据</span></div><div class="market-notice">这里不会连接真实证券账户。仅使用本机记录的成本与公开行情快照估算盈亏，未扣交易费用，过期行情不得视作实时盈亏。清理浏览器数据可能丢失记录。</div><div class="card"><p class="hint">固定ATR止损、止盈仅用于可从历史日线核验的本策略信号：买入前一交易日满足收盘5项条件，次日开盘位于买入观察区间。旧持仓必须由你确认锁定；无法核验时不生成ATR风险线或ATR卖出预警。价格仍基于本机录入的成本，可能与回测模拟成交价不同。</p><div class="formrow"><div class="field"><label for="posCode">股票代码 / 名称</label><input id="posCode" class="input" list="stockOptions" placeholder="000708 或 平安银行" autocomplete="off" /></div><div class="field"><label for="posQty">股数</label><input id="posQty" class="input" inputmode="numeric" type="number" min="1" step="1" placeholder="100" /></div><div class="field"><label for="posCost">成本/元</label><input id="posCost" class="input" type="number" min="0.001" step="0.01" placeholder="11.92" /></div><div class="field"><label for="posEntryDate">买入日期</label><input id="posEntryDate" class="input" type="date" /></div><button class="btn primary" id="posAdd">新增</button></div><div class="divider"></div><div id="posList" class="empty"><b>尚无模拟持仓</b>手动添加后保存到当前设备，不会上传到 GitHub。</div><div class="settings-row"><button class="btn small" id="exportPrivate">备份本机记录</button><label class="btn small" for="importPrivate">恢复本机备份</label><input type="file" id="importPrivate" accept=".json" style="display:none"/></div></div></section>
+<section class="details" id="positions"><div class="hrow"><h2>模拟持仓</h2><span>手机浏览器私有数据</span></div><div class="market-notice">这里不会连接真实证券账户。仅使用本机记录的成本与公开行情快照估算盈亏，未扣交易费用，过期行情不得视作实时盈亏。清理浏览器数据可能丢失记录。</div><div class="card"><p class="hint">固定ATR止损、止盈仅用于可从历史日线核验的本策略信号：买入前一交易日满足收盘5项条件，次日开盘位于买入观察区间。普通持仓可锁定买入日前的 ATR14，或确认启用自定义比例。风险参考价按本机录入的成本计算。</p><div class="formrow"><div class="field"><label for="posCode">股票代码 / 名称</label><input id="posCode" class="input" list="stockOptions" placeholder="000708 或 平安银行" autocomplete="off" /></div><div class="field"><label for="posQty">股数</label><input id="posQty" class="input" inputmode="numeric" type="number" min="1" step="1" placeholder="100" /></div><div class="field"><label for="posCost">成本/元</label><input id="posCost" class="input" type="number" min="0.001" step="0.01" placeholder="11.92" /></div><div class="field"><label for="posEntryDate">买入日期</label><input id="posEntryDate" class="input" type="date" /></div><button class="btn primary" id="posAdd">新增</button></div><div class="divider"></div><button class="btn small" id="posRefresh">刷新持仓报价</button><div id="posList" class="empty"><b>尚无模拟持仓</b>手动添加后保存到当前设备，不会上传到 GitHub。</div><div class="settings-row"><button class="btn small" id="exportPrivate">备份本机记录</button><label class="btn small" for="importPrivate">恢复本机备份</label><input type="file" id="importPrivate" accept=".json" style="display:none"/></div></div></section>
 <section class="details" id="backtest">
  <div class="hrow"><h2>历史回测 V2.2</h2><span>1 / 3 / 5 / 10 个交易日 · 样本外检验</span></div>
  <div class="market-notice">本轮只研究持有期限，不调整每日选股策略（默认仍为 3 天）。采用相同的 5 项入场条件、信号日固定 ATR、A 股 T+1 与原手续费/滑点假设。所有结果为历史模拟，不是实盘或组合收益。</div>
@@ -88,7 +88,7 @@
 </div>
 <nav class="sticky-nav" aria-label="导航"><button class="nav-btn active" data-tab="screen"><span class="ico">▤</span>每日选股</button><button class="nav-btn" data-tab="detail"><span class="ico">⌁</span>个股分析</button><button class="nav-btn" data-tab="watch"><span class="ico">☆</span>自选股</button><button class="nav-btn" data-tab="positions"><span class="ico">▣</span>模拟持仓</button><button class="nav-btn" data-tab="backtest"><span class="ico">▥</span>历史回测</button><button class="nav-btn" data-tab="tracker"><span class="ico">◷</span>信号追踪</button></nav>
 <datalist id="stockOptions"></datalist><div class="toast" id="toast" role="status"></div>
-<script src="./assets/backtest-v2.js"></script>
+<script src="./assets/backtest-v2.js" data-quote-worker=""></script>
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id), $$=s=>Array.from(document.querySelectorAll(s));
@@ -333,18 +333,106 @@ function renderTracker(){
   return '<tr><td><b>'+escapeHTML(event.name||event.code)+'</b><div class="fine">'+escapeHTML(event.code)+' · '+escapeHTML(event.signal_date||'')+escapeHTML(signalTime)+' · '+escapeHTML(signalLabel)+'</div></td><td>'+fmt(reference)+'元</td><td>'+entry+'<div class="fine">'+escapeHTML(event.entry_date||'')+'</div></td><td>'+entryStatus+'</td><td>'+resultCell("1")+'</td><td>'+resultCell("2")+'</td><td>'+resultCell("3")+'</td></tr>';
  }).join(''):'<tr><td colspan="7">暂无历史买入信号；或当前历史覆盖尚未完成。</td></tr>';
 }
+const quoteWorker=document.querySelector('[data-quote-worker]').dataset.quoteWorker;
+let personalQuotes=fromLocal('personalQuotes',{}),quoteFailures=new Set(),personalPending,personalLastAttempt=0,personalSignature='';
+function personalQuote(code){
+ if(PREVIEW)return market.quotes?.[code];
+ const candidates=[personalQuotes[code],market.quotes?.[code]].filter(r=>Number(r?.price)>0&&Number.isFinite(Date.parse(r.quote_time))&&quoteAgeMinutes(r)>=0);
+ return candidates.sort((a,b)=>Date.parse(b.quote_time)-Date.parse(a.quote_time))[0];
+}
+function personalQuoteStatus(r,code){
+ if(PREVIEW)return '合成演示';
+ if(!r)return quoteFailures.has(code)?'刷新失败 · 尚无有效报价':'尚未取得报价';
+ const age=quoteAgeMinutes(r);
+ return [r.quote_time.slice(0,19).replace('T',' ')+' 北京时间',r.source||market.source||'公开行情快照',
+  quoteFailures.has(code)?'刷新失败 · 最近有效报价':age>7?'行情过期 · 最近有效报价':isTradingWindow()?'盘中报价':'休市快照'].join(' · ');
+}
+async function refreshPersonalQuotes(force=false){
+ if(PREVIEW||!quoteWorker)return;
+ if(personalPending){if(!force)return;await personalPending;if(personalPending)return;}
+ const codes=[...new Set([...watch,...positions.map(p=>p.code)])].filter(c=>/^(?:[03468]\d{5}|92\d{4})$/.test(c)).sort();
+ if(!codes.length)return;
+ const signature=codes.join(',');
+ if(!force&&signature===personalSignature&&personalLastAttempt&&(!isTradingWindow()||Date.now()-personalLastAttempt<300000))return;
+ personalSignature=signature;
+ personalLastAttempt=Date.now();
+ personalPending=(async()=>{
+  for(let i=0;i<codes.length;i+=40){
+   const batch=codes.slice(i,i+40);
+   try{
+    const res=await fetch(quoteWorker+'/quotes?codes='+batch.join(','),{signal:AbortSignal.timeout(9000)});
+    if(!res.ok)throw Error('行情服务 '+res.status);
+    const {quotes}=await res.json();
+    for(const code of batch){
+     const q=quotes?.[code],stamp=Date.parse(q?.quote_time);
+     if(!Number.isFinite(q?.price)||q.price<=0||!Number.isFinite(stamp)||stamp>Date.now()){
+      quoteFailures.add(code);continue;
+     }
+     if(stamp>=(Date.parse(personalQuotes[code]?.quote_time)||0))personalQuotes[code]=q;
+     quoteFailures.delete(code);
+    }
+   }catch{batch.forEach(code=>quoteFailures.add(code));}
+  }
+  personalQuotes=Object.fromEntries(Object.entries(personalQuotes).filter(([code])=>codes.includes(code)));
+  saveLocal('personalQuotes',personalQuotes);
+ })();
+ try{await personalPending}finally{personalPending=null;}
+ renderWatch();renderPositions();
+}
 function renderWatch(){
- const q=market.quotes||{},f=freshness();
- const coverage=market.requested_count?'候选报价覆盖 '+market.count+'/'+market.requested_count+' ('+market.coverage_pct+'%)。':'候选报价信息待同步。';
- $('watchNote').textContent=(PREVIEW?'演示数据，非真实行情。':'行情快照：'+(market.delivery||'机会候选池快照')+'；来源：'+(market.source||'待初始化')+'；'+f.label+'。')+coverage+'自选股只保存在当前设备。行情不是交易所逐笔推送。';
+ $('watchNote').textContent=PREVIEW?'演示数据，非真实行情。':quoteWorker?'按股票代码查询腾讯报价 · 自选记录保存在当前设备。':'独立报价服务尚未配置 · 显示最近有效报价。';
  $('watchList').className=watch.length?'':'empty';
  $('watchList').innerHTML=watch.length?watch.map(code=>{
-  const r=q[code],meta=stockMaster[code]||{},name=r?.name||meta.name||'名称待同步';
-  return '<div class="listrow"><div><div class="stockname">'+escapeHTML(name)+' <span class="tag caution">自选</span></div><div class="stockcode">'+code+(r?' · '+signed(r.change_pct)+'%':' · 等待行情快照')+'</div></div><div class="numbers '+(r?.change_pct>0?'up':r?.change_pct<0?'down':'')+'">'+(r?fmt(r.price):'—')+'<small>'+(r?'元 · '+escapeHTML(r.quote_time||market.fetched_at||'采集快照'):'尚未取得报价')+'</small></div><button class="btn small" data-remove-watch="'+code+'">移除</button></div>';
- }).join(''):'<div class="empty"><b>暂无自选股</b>输入A股代码或股票全名添加，记录仅保存在当前手机。</div>';
+  const r=personalQuote(code),meta=stockMaster[code]||{},name=r?.name||meta.name||'名称待同步';
+  return '<div class="listrow"><div><div class="stockname">'+escapeHTML(name)+' <span class="tag caution">自选</span></div><div class="stockcode">'+code+(r?' · '+signed(r.change_pct)+'%':'')+'</div></div><div class="numbers '+(r?.change_pct>0?'up':r?.change_pct<0?'down':'')+'">'+(r?fmt(r.price):'—')+'<small>'+escapeHTML(personalQuoteStatus(r,code))+'</small></div><button class="btn small" data-remove-watch="'+code+'">移除</button></div>';
+ }).join(''):'<div class="empty"><b>暂无自选股</b>输入A股代码或股票全名添加，记录仅保存在当前设备。</div>';
+}
+function ordinaryAtr(a,entryDate){
+ const prior=a.findLast(x=>x.date<entryDate);
+ const entry=a.find(x=>x.date===entryDate);
+ if(!entry||!prior||!Number.isFinite(prior.atr14)||prior.atr14<=0)return null;
+ return {mode:'atr',atr:prior.atr14,date:prior.date};
+}
+function personalRisk(p){
+ const r=p.personal_risk;
+ if(r?.mode==='atr'&&Number.isFinite(r.atr)&&r.atr>0&&r.date<p.entry_date)return {stop:p.cost-1.5*r.atr,target:p.cost+2*r.atr,note:'普通持仓风险参考 · '+r.date+' ATR14 '+fmt(r.atr,4)+' · 不计入策略回测'};
+ if(r?.mode==='percent'&&Number.isFinite(r.loss)&&r.loss>0&&r.loss<100&&Number.isFinite(r.gain)&&r.gain>0&&r.gain<=100)return {stop:p.cost*(1-r.loss/100),target:p.cost*(1+r.gain/100),note:'固定比例 · 止损 '+r.loss+'% · 止盈 '+r.gain+'% · 不计入策略回测'};
+ return null;
+}
+function renderPersonalRisk(p,i,a,current){
+ if(p.signal_atr)return '';
+ const risk=personalRisk(p),last=a?.at(-1),held=last&&p.entry_date&&last.date>=p.entry_date?a.filter(x=>x.date>p.entry_date).length:null;
+ const notes=[risk?.note||'风险线待设置',held===null?'持有交易日待核实':'买入后完成 '+held+' 个交易日'];
+ if(!last)notes.push('历史日线不足');
+ else if(screen.asof&&last.date<screen.asof)notes.push('历史日线截至 '+last.date);
+ else if(last.close<last.ma5||last.ma5<last.ma10)notes.push(last.date+' 收盘趋势转弱');
+ if(risk&&current<=risk.stop)notes.push('最近可用价格已触及止损线');
+ if(risk&&current>=risk.target)notes.push('最近可用价格已触及止盈线');
+ const levels=risk?'<div class="signal-levels"><div><small>参考止损价</small><b>'+fmt(risk.stop)+'元</b></div><div><small>参考止盈价</small><b>'+fmt(risk.target)+'元</b></div></div>':'';
+ const controls=risk?'':(a&&ordinaryAtr(a,p.entry_date)?'<button class="btn small" data-ordinary-atr="'+i+'">锁定普通ATR</button>':'<span class="fine">买入日前 ATR14 待核实</span>')+' <button class="btn small" data-fixed-risk="'+i+'">设置固定比例</button>';
+ return levels+'<p class="fine">'+escapeHTML(notes.join(' · '))+'</p>'+controls;
+}
+async function setPersonalRisk(i,mode){
+ const p=positions[i];
+ if(!p||p.signal_atr||personalRisk(p))return;
+ let risk;
+ if(mode==='atr'){
+  try{risk=ordinaryAtr(enrichJS((await loadHistory(p.code,15)).bars),p.entry_date);}catch{}
+  if(!risk)return toast('买入日前完整交易日 ATR14 无法核实');
+  if(!confirm('锁定 '+risk.date+' ATR14 '+fmt(risk.atr,4)+' 作为这笔普通持仓的风险参考？'))return;
+ }else{
+  const loss=prompt('止损比例（%）','5');if(loss===null)return;
+  const gain=prompt('止盈比例（%）','8');if(gain===null)return;
+  risk={mode:'percent',loss:Number(loss),gain:Number(gain)};
+  if(!personalRisk({...p,personal_risk:risk}))return toast('请输入大于0的有效比例，止损须小于100%，止盈最多100%');
+  if(!confirm('启用止损 '+risk.loss+'%、止盈 '+risk.gain+'%？'))return;
+ }
+ if(positions[i]!==p)return;
+ const next=positions.map((position,index)=>index===i?{...p,personal_risk:risk}:position);
+ if(saveLocal('positions',next)){positions=next;renderPositions();}
 }
 async function renderPositions(){
- const token=++positionRenderToken,q=market.quotes||{},f=freshness();
+ const token=++positionRenderToken;
  if(!positions.length){
   liveSellAlerts=[];
   $('posList').className='empty';
@@ -356,21 +444,23 @@ async function renderPositions(){
  $('posList').innerHTML='<div class="empty">正在读取持仓历史日线并计算盘中退出预警…</div>';
  const alerts=[];
  const cards=await Promise.all(positions.map(async(p,i)=>{
-  const r=q[p.code],meta=stockMaster[p.code]||{},name=escapeHTML(r?.name||meta.name||p.code);
+  const r=personalQuote(p.code),meta=stockMaster[p.code]||{},name=escapeHTML(r?.name||meta.name||p.code);
   let signal='<span class="tag caution">历史数据待补齐</span>',levels='',detail='尚无足够历史日线，暂不生成卖出结论。';
-  let current=NaN,diff=NaN,priceLabel='无可用报价',atrNote='';
+  let current=Number(r?.price),diff=(current-p.cost)*p.qty,priceLabel=personalQuoteStatus(r,p.code),atrNote='',a;
   try{
-   const item=await loadHistory(p.code),a=enrichJS(item.bars),last=a.at(-1);
+   const item=await loadHistory(p.code,15);a=enrichJS(item.bars);const last=a.at(-1);
    const atrState=positionAtrBasis(p,a);
     const stop=atrState.valid?p.cost-1.5*atrState.atr:NaN,target=atrState.valid?p.cost+2*atrState.atr:NaN;
    const entryDate=p.entry_date||'';
    const heldBars=entryDate?a.filter(x=>x.date>entryDate).length:null;
    const today=bjParts().date;
-   const liveQuote=isLiveQuote(r),recentQuote=hasRecentQuote(r);
+   const liveQuote=!PREVIEW&&!quoteFailures.has(p.code)&&isTradingWindow()&&quoteAgeMinutes(r)>=0&&quoteAgeMinutes(r)<=7;
+   const recentQuote=Number(r?.price)>0&&r.quote_time.slice(0,10)>=last.date;
    current=recentQuote?Number(r.price):Number(last.close);
    diff=(current-p.cost)*p.qty;
-   priceLabel=liveQuote?'盘中行情':recentQuote?'最近行情快照':'最近收盘价';
+   priceLabel=recentQuote?personalQuoteStatus(r,p.code):last.date+' 最近收盘价 · '+(item.source||'历史日线');
    const hitStop=atrState.valid&&current<=stop,hitTarget=atrState.valid&&current>=target;
+   if(!p.signal_atr&&(!atrState.candidate||personalRisk(p))){signal='';detail='';return renderOrdinaryCard();}
    const t1Locked=entryDate&&entryDate>=today,t1Unknown=!entryDate;
    let label=atrState.valid?'继续观察持有':'ATR基准待核验',reason=atrState.valid?'止损、止盈、趋势和持有期限条件均未触发':'未确认策略买入信号，ATR止损和止盈预警暂停；趋势与持有期限仍可独立观察。',tag=atrState.valid?'hold':'caution';
    if(liveQuote){
@@ -417,10 +507,13 @@ async function renderPositions(){
       (atrState.candidate?' 历史日线显示 '+escapeHTML(atrState.candidate.signal_date)+' 存在符合本策略的买入信号，ATR14='+fmt(atrState.candidate.signal_atr,3)+'，需确认绑定。':' 无法从当前历史日线证明该买入日满足本策略信号及次日开盘条件，不能推定固定ATR。')+'</p>'+
       (atrState.candidate?'<button class="btn small" style="margin-top:8px" data-bind-atr="'+i+'">核验并锁定信号日ATR</button>':'');
     if(liveQuote)detail+=' · 行情时间 '+escapeHTML(r.quote_time||'未知');
-  }catch(e){detail='历史日线未就绪；不生成虚假的卖出信号。';}
+  }catch(e){detail='历史日线未就绪，历史指标待核实。';}
+  return renderOrdinaryCard();
+  function renderOrdinaryCard(){
   return '<div class="card" style="padding:12px;margin-bottom:9px"><div class="barline"><div><div class="stockname">'+name+' <span class="tag caution">模拟持仓</span></div><div class="stockcode">'+p.code+' · '+p.qty+'股 · 成本 '+fmt(p.cost)+'元/股'+(p.entry_date?' · 买入 '+escapeHTML(p.entry_date):' · 买入日期未记录')+'</div></div>'+signal+'</div>'+
    '<div class="barline" style="margin-top:10px"><div class="numbers '+(diff>0?'up':diff<0?'down':'')+'">'+signed(diff)+'<small>元 · '+priceLabel+'</small></div><button class="btn small" data-remove-pos="'+i+'">删除</button></div>'+
-   levels+atrNote+'<p class="fine" style="margin:8px 0 0">'+escapeHTML(detail)+'</p></div>';
+   (p.signal_atr||atrNote?levels+atrNote:'<p class="fine">最新可用价 '+fmt(current)+' 元</p>')+renderPersonalRisk(p,i,a,current)+'<p class="fine" style="margin:8px 0 0">'+escapeHTML(detail)+'</p></div>';
+  }
  })).then(x=>x.join(''));
  if(token===positionRenderToken){
   $('posList').innerHTML=cards;
@@ -429,7 +522,7 @@ async function renderPositions(){
  }
 }
 async function bindPositionAtr(index){
- const p=positions[index];if(!p)return;
+ const p=positions[index];if(!p||personalRisk(p))return;
  try{
   const data=await loadHistory(p.code),a=enrichJS(data.bars);
   const candidate=verifiedPositionSignal(a,p.entry_date);
@@ -467,9 +560,9 @@ async function refreshMarket(){if(busy)return;busy=true;$('refreshAll').disabled
  else{const needEodFetch=Date.now()-lastEodFetch>EOD_REFRESH_MS; const [mr,sr,sm,tr]=await Promise.allSettled([fetchQuotesWithFallback(),needEodFetch?fetchJSON('./data/screen.json'):Promise.resolve(null),loadStockMaster(),needEodFetch?loadTrackerIndex():Promise.resolve(null)]);if(mr.status==='fulfilled'&&mr.value.schema===1)market=mr.value;else{market={...market,status:'stale',fetch_error:String(mr.reason||'quote snapshot unavailable')};toast('行情快照更新失败，旧报价已标记失效，禁止作为实时行情使用');}if(sr.status==='fulfilled'&&sr.value?.schema===1)screen=sr.value;if(sm.status==='rejected')console.warn('Stock master unavailable:',sm.reason);if(tr.status==='fulfilled'&&tr.value?.schema===1)signalTracker=tr.value;else if(needEodFetch) console.warn('Signal tracker unavailable:',tr.reason);if(needEodFetch)lastEodFetch=Date.now();}
  ['detailCode','watchCode','posCode','btCode'].forEach(id=>updateStockOptions($(id).value));showStatus();renderScreen();renderWatch();renderPositions();renderTracker();
  }finally{busy=false;$('refreshAll').disabled=false}}
-async function loadHistory(code){
+async function loadHistory(code,minBars=65){
  if(!validCode(code))throw Error('需要6位股票代码');
- if(historyCache[code])return historyCache[code];
+ if(historyCache[code]?.bars.length>=minBars&&historyCache[code].asof>=screen.asof)return historyCache[code];
  let item;
  try{
   item=PREVIEW?PREVIEW.histories[code]:await fetchJSON('./data/history/'+code+'.json');
@@ -481,8 +574,8 @@ async function loadHistory(code){
   }
   throw err;
  }
- if(!item||!Array.isArray(item.bars)||item.bars.length<65){
-  const short=new Error('日线不足65根，暂不计算技术指标');
+ if(!item||!Array.isArray(item.bars)||item.bars.length<minBars){
+  const short=new Error('日线数量不足，暂不计算技术指标');
   short.code='HISTORY_SHORT';
   throw short;
  }
@@ -779,7 +872,7 @@ async function runBacktest(){
 $$('[data-tab]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
 $$('[data-filter]').forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;$$('[data-filter]').forEach(x=>x.classList.toggle('active',x===b));renderScreen()}));
 $('stockSearch').addEventListener('input',renderScreen);
-document.addEventListener('click',event=>{const d=event.target.closest('[data-detail]');if(d)analyze(d.dataset.detail);const add=event.target.closest('[data-add-watch]');if(add)addWatch(add.dataset.addWatch);const retry=event.target.closest('[data-retry-history]');if(retry){delete historyCache[retry.dataset.retryHistory];analyze(retry.dataset.retryHistory)}const w=event.target.closest('[data-remove-watch]');if(w){watch=watch.filter(c=>c!==w.dataset.removeWatch);saveLocal('watch',watch);renderWatch()}const bind=event.target.closest('[data-bind-atr]');if(bind){bindPositionAtr(Number(bind.dataset.bindAtr));return}const p=event.target.closest('[data-remove-pos]');if(p){positions.splice(Number(p.dataset.removePos),1);saveLocal('positions',positions);renderPositions()}});
+document.addEventListener('click',event=>{const d=event.target.closest('[data-detail]');if(d)analyze(d.dataset.detail);const add=event.target.closest('[data-add-watch]');if(add)addWatch(add.dataset.addWatch);const retry=event.target.closest('[data-retry-history]');if(retry){delete historyCache[retry.dataset.retryHistory];analyze(retry.dataset.retryHistory)}const w=event.target.closest('[data-remove-watch]');if(w){watch=watch.filter(c=>c!==w.dataset.removeWatch);saveLocal('watch',watch);renderWatch()}const ordinary=event.target.closest('[data-ordinary-atr]');if(ordinary)return setPersonalRisk(Number(ordinary.dataset.ordinaryAtr),'atr');const fixed=event.target.closest('[data-fixed-risk]');if(fixed)return setPersonalRisk(Number(fixed.dataset.fixedRisk),'percent');const bind=event.target.closest('[data-bind-atr]');if(bind){bindPositionAtr(Number(bind.dataset.bindAtr));return}const p=event.target.closest('[data-remove-pos]');if(p){positions.splice(Number(p.dataset.removePos),1);saveLocal('positions',positions);renderPositions()}});
 function resolveStockInput(value){
  const raw=String(value||'').trim();
  if(validCode(raw))return raw;
@@ -822,7 +915,7 @@ function addWatch(input){
  if(!code)return toast(stockMasterReady?'未找到该A股，请输入6位代码或完整股票名称':'请输入6位股票代码');
  if(!/^(?:0|3|4|6|8|92)/.test(code))return toast('目前支持沪深北A股六位代码');
  if(!watch.includes(code))watch.push(code);
- saveLocal('watch',watch);renderWatch();
+ saveLocal('watch',watch);renderWatch();refreshPersonalQuotes(true);
  toast((stockMaster[code]?.name||market.quotes?.[code]?.name||code)+' 已加入本机自选');
  return true;
 }
@@ -833,18 +926,19 @@ $('priceMin').addEventListener('change',()=>setPriceFilter($('priceMin').value,$
 $('priceMax').addEventListener('change',()=>setPriceFilter($('priceMin').value,$('priceMax').value));
 $('resetPrice').addEventListener('click',()=>setPriceFilter(3,100));
 $('watchAdd').addEventListener('click',()=>{if(addWatch($('watchCode').value.trim()))$('watchCode').value=''});
-$('watchRefresh').addEventListener('click',refreshMarket);$('refreshAll').addEventListener('click',refreshMarket);
+function refreshManually(){refreshMarket();refreshPersonalQuotes(true);}
+$('posRefresh').addEventListener('click',refreshManually);$('watchRefresh').addEventListener('click',refreshManually);$('refreshAll').addEventListener('click',refreshManually);
 $('analyzeCode').addEventListener('click',()=>analyze($('detailCode').value.trim()));$('detailStar').addEventListener('click',()=>addWatch($('detailCode').value.trim()));
-$('posAdd').addEventListener('click',()=>{let raw=$('posCode').value.trim(),code=resolveStockInput(raw),qty=Number($('posQty').value),cost=Number($('posCost').value),entry_date=$('posEntryDate').value;if(!code||!Number.isInteger(qty)||qty<=0||!Number.isFinite(cost)||cost<=0||!entry_date)return toast('请正确填写股票代码/名称、股数、成本价和买入日期');$('posCode').value=canonicalStockInput(code);positions.push({code,qty,cost,entry_date});saveLocal('positions',positions);renderPositions();toast(canonicalStockInput(code)+' 已保存为本机模拟持仓')});
+$('posAdd').addEventListener('click',()=>{let raw=$('posCode').value.trim(),code=resolveStockInput(raw),qty=Number($('posQty').value),cost=Number($('posCost').value),entry_date=$('posEntryDate').value;if(!code||!Number.isInteger(qty)||qty<=0||!Number.isFinite(cost)||cost<=0||!entry_date)return toast('请正确填写股票代码/名称、股数、成本价和买入日期');$('posCode').value=canonicalStockInput(code);positions.push({code,qty,cost,entry_date});saveLocal('positions',positions);renderPositions();refreshPersonalQuotes(true);toast(canonicalStockInput(code)+' 已保存为本机模拟持仓')});
 $('exportPrivate').addEventListener('click',()=>saveFile('ashare_private_backup.json',JSON.stringify({format:'ASharePersonalV12',exported:new Date().toISOString(),watch,positions},null,2)));
-$('importPrivate').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;const data=JSON.parse(await file.text());if(data.format!=='ASharePersonalV12')throw Error('备份版本不匹配');if(!confirm('将用备份替换当前本地自选和模拟持仓，是否继续？'))return;watch=(data.watch||[]).filter(validCode);positions=(data.positions||[]).filter(p=>validCode(p.code)&&p.cost>0&&Number.isInteger(p.qty)&&p.qty>0);saveLocal('watch',watch);saveLocal('positions',positions);renderWatch();renderPositions();toast('已恢复本地记录')}catch(e){toast('恢复失败：'+e.message)}finally{e.target.value=''}});
+$('importPrivate').addEventListener('change',async e=>{try{const file=e.target.files[0];if(!file)return;const data=JSON.parse(await file.text());if(data.format!=='ASharePersonalV12')throw Error('备份版本不匹配');if(!confirm('将用备份替换当前本地自选和模拟持仓，是否继续？'))return;watch=(data.watch||[]).filter(validCode);positions=(data.positions||[]).filter(p=>validCode(p.code)&&p.cost>0&&Number.isInteger(p.qty)&&p.qty>0);saveLocal('watch',watch);saveLocal('positions',positions);renderWatch();renderPositions();refreshPersonalQuotes(true);toast('已恢复本地记录')}catch(e){toast('恢复失败：'+e.message)}finally{e.target.value=''}});
 $('posEntryDate').value ||= bjParts().date;
 $('runBt').addEventListener('click',runBacktest);
 $('trackerHorizon').addEventListener('change',renderTracker);
 $('trackerLoadArchive').addEventListener('click',loadTrackerArchiveRange);
 ['trackerType','trackerSearch','trackerDateFrom','trackerDateTo'].forEach(id=>$(id).addEventListener(id==='trackerSearch'?'input':'change',renderTracker));
-refreshMarket();loadV2Cohort();loadEntryQualityV22();loadMatchedControlEvidence();setInterval(()=>{if(document.visibilityState==='visible')refreshMarket()},60*1000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshMarket()});
+refreshMarket();refreshPersonalQuotes();loadV2Cohort();loadEntryQualityV22();loadMatchedControlEvidence();setInterval(()=>{if(document.visibilityState==='visible'){refreshMarket();refreshPersonalQuotes();}},60*1000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){refreshMarket();refreshPersonalQuotes();}});
 setInterval(showStatus,60000);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!PREVIEW)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 })();
