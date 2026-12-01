@@ -140,11 +140,35 @@ export async function checkAndDispatch(options = {}) {
   };
 }
 
+export async function checkIntraday(options = {}) {
+  const { fetcher = fetch, now = new Date(), secret } = options;
+  const clock = beijingClock(now);
+  if (clock.weekday === 0 || clock.weekday === 6 || clock.hours !== 11 || clock.minute < 25 || clock.minute >= 30)
+    return { status: "OUTSIDE_INTRADAY_WINDOW" };
+  const raw = await fetcher("https://raw.githubusercontent.com/" + REPO + "/quote-feed/data/quotes.json?v=" + now.getTime(), { headers: HEADERS });
+  if (!raw.ok) throw new Error("Cannot verify quote snapshot: HTTP " + raw.status);
+  const q = await raw.json();
+  const age = now.getTime() - Date.parse(q.quote_time_latest);
+  if (q.status === "ok" && q.fresh_quote_count > 0 && age >= 0 && age <= 420000)
+    return { status: "INTRADAY_FRESH" };
+  const url = API + "/actions/workflows/quotes.yml";
+  const response = await fetcher(url + "/runs?per_page=30", { headers: HEADERS });
+  if (!response.ok) throw new Error("Cannot verify quote runs: HTTP " + response.status);
+  const { workflow_runs: runs } = await response.json();
+  if (!Array.isArray(runs)) throw new Error("Invalid quote run list");
+  if (runs.some(r => ["queued","waiting","pending","requested","in_progress"].includes(r.status) || (r.event === "workflow_dispatch" && Date.parse(r.created_at) >= Date.parse(clock.date + "T03:25:00Z"))))
+    return { status: "INTRADAY_ALREADY_RUNNING_OR_DISPATCHED" };
+  if (!secret) throw new Error("GITHUB_ACTIONS_TOKEN not configured");
+  const result = await fetcher(url + "/dispatches", { method: "POST", headers: { ...HEADERS, Authorization: "Bearer " + secret, "Content-Type": "application/json" }, body: JSON.stringify({ref:"main"}) });
+  if (result.status !== 204) throw new Error("Quote dispatch HTTP " + result.status);
+  return { status: "INTRADAY_DISPATCHED" };
+}
+
 export default {
   async scheduled(_controller, env, ctx) {
     const token = /** @type {{ GITHUB_ACTIONS_TOKEN?: string }} */ (env).GITHUB_ACTIONS_TOKEN;
     ctx.waitUntil(
-      checkAndDispatch({ secret: token })
+      (_controller.cron === "25 3 * * 1-5" ? checkIntraday({ secret: token }) : checkAndDispatch({ secret: token }))
         .then(result => console.log(JSON.stringify(result)))
         .catch(error => console.error("AShare EOD watchdog ERROR:", error?.message || String(error)))
     );
