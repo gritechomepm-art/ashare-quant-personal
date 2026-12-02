@@ -50,16 +50,18 @@ def test_cli_simulated_missed_eod(tmp_path):
 
 
 def test_independent_watchdog_node_scoped_and_no_secrets_in_git(tmp_path):
-    r=subprocess.run(["node","--test","infra/cloudflare/ashare-eod-watchdog/test/watchdog.test.mjs"],
+    r=subprocess.run(["node","--test","infra/cloudflare/ashare-eod-watchdog/test/watchdog.test.mjs",
+                        "infra/cloudflare/ashare-eod-watchdog/test/intraday.test.mjs"],
                       cwd=ROOT,text=True,capture_output=True,timeout=40)
     assert r.returncode==0,r.stdout+"\n"+r.stderr
     folder=ROOT/"infra/cloudflare/ashare-eod-watchdog"
     wrangler=(folder/"wrangler.toml").read_text(encoding="utf8")
     worker=(folder/"src/index.mjs").read_text(encoding="utf8")
-    assert 'workers_dev = false' in wrangler
+    assert 'workers_dev = true' in wrangler
+    assert 'preview_urls = false' in wrangler
     assert '45 11,13 * * 1-5' in wrangler
     assert "GITHUB_ACTIONS_TOKEN" in worker
-    assert "async fetch()" in worker and 'new Response("Not found"' in worker
+    assert "return serveQuotes(request, env, ctx)" in worker
     assert 'method: "POST"' in worker
     assert "No public" not in worker or "No HTTP dispatch endpoint" in worker
     assert "quant_v1.py" not in worker and "data/history" not in worker

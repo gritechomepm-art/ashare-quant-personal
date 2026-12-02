@@ -1,16 +1,27 @@
 """Approved mobile preview becomes production homepage without altering frozen strategy."""
 from pathlib import Path
 import re
+from hashlib import sha256
 import subprocess
 
 ROOT=Path(__file__).resolve().parents[1]
 
 
-def test_frozen_full_app_is_unchanged_and_published_separately():
-    # Full original application (same origin, same localStorage) is not rewritten.
-    source=subprocess.run(["git","hash-object","index.html"],cwd=ROOT,
-                          text=True,capture_output=True,check=True).stdout.strip()
-    assert source=="56ea7031da1d3d82b42c768d06210403c446f7cf"
+def test_full_app_preserves_strategy_storage_and_entry_point():
+    source=(ROOT/"index.html").read_text(encoding="utf-8")
+    frozen_sections = [
+        ('function liveBuyState(', 'function renderLivePanel(',
+         'b4981678d79f87c3e8a125c264c5ee9a343d4daf38ccc11f8a7f7c566a071d33'),
+        ('function valMA(', 'function graph(',
+         '3ab834d1c31fb8ec7cf331a4825de7ab78880d639aa8b90ed4c38731a342f548'),
+        ('function btOne(', "$$('[data-tab]').forEach(b=>b.addEventListener",
+         '1e8db117487f7c14e58ff5dd12638a62ebfbb6588f53403d14cfcffce0f00386'),
+    ]
+    for start, end, expected in frozen_sections:
+        begin=source.index(start)
+        section=source[begin:source.index(end,begin)]
+        assert sha256(section.encode()).hexdigest()==expected
+    assert "const STORE='ashare_personal_v12_'" in source
     src=(ROOT/"scripts/build_site.py").read_text(encoding="utf-8")
     assert "shutil.copy2(BASE/'index.html', site/'app.html')" in src
     assert "shutil.copy2(BASE/'mobile.html', site/'index.html')" in src

@@ -1,8 +1,9 @@
+import { serveQuotes } from "./quotes.mjs";
 /*
  * AShare EOD watchdog.
  * It only checks the published EOD snapshot and dispatches the existing
  * BaoStock GitHub workflow when the current SH/SZ main-board screen is stale
- * or incomplete. It never fetches market data or changes trading rules.
+ * or incomplete. The separate HTTP handler serves read-only stock quotes.
  */
 const REPO = "gritechomepm-art/ashare-quant-personal";
 const WORKFLOW = "baostock-backfill.yml";
@@ -140,16 +141,73 @@ export async function checkAndDispatch(options = {}) {
   };
 }
 
+export async function checkIntraday(options = {}) {
+  const { fetcher = fetch, now = new Date(), secret, claimDispatch = async () => true } = options;
+  const clock = beijingClock(now);
+  if (clock.weekday === 0 || clock.weekday === 6 || clock.hours !== 11 || clock.minute < 25 || clock.minute >= 30)
+    return { status: "OUTSIDE_INTRADAY_WINDOW" };
+  const raw = await fetcher("https://raw.githubusercontent.com/" + REPO + "/quote-feed/data/quotes.json?v=" + now.getTime(), { headers: HEADERS });
+  if (!raw.ok) throw new Error("Cannot verify quote snapshot: HTTP " + raw.status);
+  const q = await raw.json();
+  const age = now.getTime() - Date.parse(q.quote_time_latest);
+  if (q.schema === 1 && q.status === "ok" && q.fresh_quote_count > 0 && age >= 0 && age <= 420000)
+    return { status: "INTRADAY_FRESH" };
+  const url = API + "/actions/workflows/quotes.yml";
+  const response = await fetcher(url + "/runs?per_page=30", { headers: HEADERS });
+  if (!response.ok) throw new Error("Cannot verify quote runs: HTTP " + response.status);
+  const { workflow_runs: runs } = await response.json();
+  if (!Array.isArray(runs)) throw new Error("Invalid quote run list");
+  const active = ["queued", "waiting", "pending", "requested", "in_progress"];
+  const slotStart = Date.parse(clock.date + "T03:25:00Z");
+  if (runs.some(r => r.head_branch === "main" && (active.includes(r.status)
+      || (r.event === "workflow_dispatch" && Date.parse(r.created_at) >= slotStart))))
+    return { status: "INTRADAY_ALREADY_RUNNING_OR_DISPATCHED" };
+  if (!secret) throw new Error("GITHUB_ACTIONS_TOKEN not configured");
+  if (!(await claimDispatch(clock.date))) return { status: "INTRADAY_ALREADY_CLAIMED" };
+  const result = await fetcher(url + "/dispatches", { method: "POST", headers: { ...HEADERS, Authorization: "Bearer " + secret, "Content-Type": "application/json" }, body: JSON.stringify({ref:"main"}) });
+  if (result.status !== 204) throw new Error("Quote dispatch HTTP " + result.status);
+  return { status: "INTRADAY_DISPATCHED" };
+}
+
+// A durable claim is recorded before sending the POST. Ambiguous network
+// failures leave the claim in place so the same slot cannot dispatch twice.
+export class IntradayDispatchClaim {
+  constructor(state) {
+    this.storage = state.storage;
+  }
+
+  async fetch(request) {
+    const date = new URL(request.url).pathname.slice(1);
+    const claimed = await this.storage.transaction(async txn => {
+      const previous = await txn.get("lastDate");
+      if (previous && previous >= date) return false;
+      await txn.put("lastDate", date);
+      return true;
+    });
+    return Response.json({ claimed });
+  }
+}
+
 export default {
   async scheduled(_controller, env, ctx) {
     const token = /** @type {{ GITHUB_ACTIONS_TOKEN?: string }} */ (env).GITHUB_ACTIONS_TOKEN;
     ctx.waitUntil(
-      checkAndDispatch({ secret: token })
+      (_controller.cron === "25 3 * * 1-5"
+        ? checkIntraday({
+          secret: token,
+          claimDispatch: async date => {
+            const id = env.INTRADAY_CLAIM.idFromName("quote-dispatch");
+            const response = await env.INTRADAY_CLAIM.get(id).fetch("https://internal/" + date);
+            if (!response.ok) throw new Error("Cannot reserve intraday slot");
+            return (await response.json()).claimed === true;
+          }
+        })
+        : checkAndDispatch({ secret: token }))
         .then(result => console.log(JSON.stringify(result)))
         .catch(error => console.error("AShare EOD watchdog ERROR:", error?.message || String(error)))
     );
   },
-  async fetch() {
-    return new Response("Not found", { status: 404 });
+  async fetch(request, env, ctx) {
+    return serveQuotes(request, env, ctx);
   }
 };

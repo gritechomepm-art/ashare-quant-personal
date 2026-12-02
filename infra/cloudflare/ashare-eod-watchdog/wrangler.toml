@@ -1,12 +1,26 @@
 name = "ashare-eod-watchdog"
 main = "./src/index.mjs"
 compatibility_date = "2026-11-23"
-workers_dev = false
+workers_dev = true
+preview_urls = false
 
 # Cloudflare runs in UTC. 11:45, 13:45 UTC = 19:45, 21:45 Beijing.
-# Weekdays only. This Worker has NO public HTTP dispatch endpoint.
+# Weekdays only. Only GET /quotes is public.
 [triggers]
-crons = ["45 11,13 * * 1-5"]
+crons = ["45 11,13 * * 1-5", "25 3 * * 1-5"]
 
 [observability]
 enabled = true
+
+[[ratelimits]]
+name = "QUOTE_RATE_LIMIT"
+namespace_id = "23101"
+simple = { limit = 20, period = 60 }
+
+[[durable_objects.bindings]]
+name = "INTRADAY_CLAIM"
+class_name = "IntradayDispatchClaim"
+
+[[migrations]]
+tag = "quote-dispatch-v1"
+new_sqlite_classes = ["IntradayDispatchClaim"]

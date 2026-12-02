@@ -1,25 +1,15 @@
-# AShare EOD Cloudflare Cron watchdog — deployment required
+# AShare watchdog and personal quote endpoint
 
-This is **independent scheduling only**, NOT a market data fetcher, screener, or backtester. It checks the published GitHub `data/screen.json`; if it is not today's complete `board_scope=SH_SZ_MAIN` screen (including `covered_count >= eligible_count` and non-partial status) and no current BaoStock run is in progress / no dispatch has been recorded in the current time slot, it dispatches the **existing** GitHub Actions workflow on current `main`. It does not push source, rewrite cache or fabricate signal dates.
+The existing Worker runs in Beijing time at 11:25, 19:45 and 21:45 on weekdays. The intraday slot checks the source timestamp in `quote-feed` and may dispatch the existing `quotes.yml` on main when the snapshot is stale. GitHub runs already active on main suppress dispatch. The internal SQLite Durable Object stores one date and atomically reserves at most one dispatch attempt for that date. A failed or ambiguous POST does not retry. The two existing BaoStock EOD watchdog slots retain their original behavior.
 
-## Cloudflare one-time setup (not yet deployed)
+`GET /quotes?codes=002532,600000` reads Tencent's public UTF-8 quote feed. The endpoint accepts at most 40 valid symbols, has a 30-second cache and a per-IP rate-limit binding. The Pages origin is allowed by CORS. All other paths return 404; HTTP requests cannot dispatch GitHub jobs. The GitHub token remains a Worker secret.
 
-1. In GitHub, create a **fine-grained personal access token** limited to `gritechomepm-art/ashare-quant-personal`, repository permission **Actions: Read and write** (minimum needed for workflow dispatch), with short expiry. Keep the token private; never paste it into chat, source code, `wrangler.toml` or GitHub logs.
-2. From an authorized local Cloudflare CLI session:
-   ```sh
-   cd infra/cloudflare/ashare-eod-watchdog
-   npx wrangler deploy
-   npx wrangler secret put GITHUB_ACTIONS_TOKEN
-   ```
-   Provide the token at the local masked terminal prompt. Do not run deploy until the account and secret are available. Verify the Worker has exactly the two cron triggers and no HTTP route. Cloudflare Cron changes can take several minutes to propagate.
-3. Observe the next working day in Workers → Logs: outcomes `EOD_FRESH`, `EOD_IN_PROGRESS`, `DISPATCH_ALREADY_RECORDED` or `DISPATCHED` (or explicit error); then confirm the dispatched GitHub run and the resulting **main** `data/screen.json` `asof`, `board_scope`, `covered_count`.
-4. Cloudflare 19:45/21:45 Beijing are **watchdog retries only**; GitHub 17:37/18:17 scheduled jobs stay unchanged. At most one externally dispatched workflow per Cron slot (19:45 and 21:45), up to two bounded attempts per Beijing date; a failed first-slot dispatch does not block the second slot. Never compete with a queued or active GH run. A screen with today's date but only partial history coverage is still incomplete and can trigger a bounded retry. During Chinese trading holidays a retry may be unnecessary; BaoStock's trade calendar is the authority for the final asof.
+## Release on the existing Worker
 
-## Operational limits
+1. In the existing authorized Wrangler environment, run `npx wrangler deployments list` in this directory and record the current Worker version and triggers. Use the existing `GITHUB_ACTIONS_TOKEN` secret. The intraday claim is a SQLite-backed Durable Object and the first deployment applies the `quote-dispatch-v1` migration.
+2. Deploy with `npx wrangler deploy` to the existing `ashare-eod-watchdog` service. Record the version and the account's Worker URL. Verify that `GET /quotes?codes=002532` returns Tencent source time and that the Worker has all three Cron slots.
+3. Set the GitHub Pages build variable `ASHARE_QUOTE_WORKER_ORIGIN` to the verified `https://ashare-eod-watchdog.<account-subdomain>.workers.dev` origin. The existing Pages workflow injects this public URL into the app. Check the published `/app.html` and existing mobile landing after deployment.
+4. Verify the next actual 11:25 invocation in Worker logs and correlate its outcome with GitHub Actions and the published quote-feed timestamp. An accepted POST only confirms dispatch acceptance.
+5. On rollback, restore the previously recorded Worker version and verify its Cron configuration separately. Restore the previous Pages build if needed.
 
-- No Cloudflare API credentials or GitHub Actions fine-grained token are available in this conversation. This is source/config, **not a live Cloudflare Cron**.
-- A `204` from GitHub means dispatch accepted, **not** that the data was published successfully. Verify run outcome + file content separately.
-- GitHub token expiry or API permission errors are logged as errors; do not silently claim success.
-- Keep the original strategy, backtesting, 100-share execution, historical evidence ledger, original `data/screen.json` cache, prices and 5-minute intraday polling unchanged.
-- No HTTP access to the dispatch workflow: HTTP requests to the Worker receive `404`.
-- The independent stale-data check/alert is a separate scheduled ChatGPT monitor; Cloudflare Cron by itself is a retry trigger, not notification delivery.
+Run focused Worker tests with `node --test test/*.test.mjs`.
