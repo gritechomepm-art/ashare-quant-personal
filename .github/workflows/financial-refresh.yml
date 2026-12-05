@@ -14,7 +14,7 @@ jobs:
   refresh:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     environment:
       name: github-pages
     steps:
@@ -24,22 +24,34 @@ jobs:
           python-version: '3.11'
       - run: |
           pip install -r requirements.txt
-          pip install baostock==0.9.4
+          pip install baostock==0.9.4 akshare==1.20.74
           mkdir -p data/financials
           python scripts/collect_financials.py --auto
+      - name: Collect supplemental statements for current batch
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          from datetime import datetime, timezone, timedelta
+          today=datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+          codes=[p.stem for p in Path('data/financials').glob('*.json') if json.loads(p.read_text()).get('asof')==today]
+          assert codes, 'No fresh financial batch'
+          for code in sorted(codes)[:10]:
+              subprocess.run(['python','scripts/collect_financial_em.py',code],check=True,timeout=75)
+          PY
       - name: Validate and publish public financial records
         run: |
           python - <<'PY'
           import json
           from pathlib import Path
-          for file in Path('data/financials').glob('*.json'):
+          for file in list(Path('data/financials').glob('*.json'))+list(Path('data/financial_em').glob('*.json')):
               d=json.loads(file.read_text())
               assert d['code']==file.stem and d['records']
               assert all(r['statDate']<=r['pubDate']<=d['asof'] for r in d['records'])
           PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add data/financials/
+          git add data/financials/ data/financial_em/
           if ! git diff --cached --quiet; then
             git commit -m 'data: weekday financial batch [skip ci]'
             git pull --rebase origin main
