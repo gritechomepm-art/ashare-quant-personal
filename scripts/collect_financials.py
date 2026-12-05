@@ -44,10 +44,20 @@ def collect(codes):
                         key = (stat, label, pub)
                         records[key] = {"statDate": stat, "pubDate": pub, "type": label,
                                         **{f: number(row.get(f)) for f in fields}}
+            dividends = {}
+            for year in (today.year - 1, today.year):
+                frame = checked_frame(bs.query_dividend_data(code=full, year=str(year), yearType="operate"), "dividend")
+                for row in frame.to_dict("records"):
+                    day = str(row.get("dividOperateDate", ""))
+                    pay = str(row.get("dividPayDate", ""))
+                    cash = number(row.get("dividCashPsBeforeTax"))
+                    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", pay) and day <= asof and pay <= asof and cash is not None and cash >= 0:
+                        dividends[(day, pay, cash)] = {"date": day, "payDate": pay, "cash": cash}
             if records:
                 atomic_json(ROOT / "financials" / (code + ".json"), {
                     "schema": 1, "code": code, "asof": asof,
-                    "source": "BaoStock query_profit_data / query_growth_data",
+                    "source": "BaoStock profit / growth / cash flow / dividend",
+                    "dividends": list(dividends.values()), "dividendAsOf": asof,
                     "records": [records[k] for k in sorted(records, reverse=True)]})
     finally:
         bs.logout()
