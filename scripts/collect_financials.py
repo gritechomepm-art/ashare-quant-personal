@@ -34,6 +34,7 @@ def collect(codes):
                 for label, query, fields in (
                     ("profit", bs.query_profit_data, ("netProfit", "MBRevenue")),
                     ("growth", bs.query_growth_data, ("YOYNI", "YOYPNI")),
+                    ("cashflow", bs.query_cash_flow_data, ("CFOToOR", "CFOToNP", "CFOToGr", "CAToAsset")),
                 ):
                     frame = checked_frame(query(code=full, year=year, quarter=quarter), label)
                     for row in frame.to_dict("records"):
