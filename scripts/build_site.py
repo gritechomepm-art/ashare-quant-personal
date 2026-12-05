@@ -33,6 +33,11 @@ def main():
     src=BASE/'data'/'history';dest=data/'history';dest.mkdir()
     for file in src.glob('*.json'):
         shutil.copy2(file,dest/file.name)
+    financial_src=BASE/'data'/'financials'
+    financial_dest=data/'financials';financial_dest.mkdir()
+    for file in financial_src.glob('*.json'):
+        if len(file.stem)==6 and file.stem.isascii() and file.stem.isdigit():
+            shutil.copy2(file,financial_dest/file.name)
     # Mobile first: publish a small tracker index + last 30 calendar days;
     # leave data/signal_tracker.json unchanged, and fetch old months only on demand.
     tracker_source = BASE/'data'/'signal_tracker.json'
