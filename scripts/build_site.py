@@ -48,6 +48,10 @@ def main():
     for file in evidence_src.glob('*.json'):
         if len(file.stem)==6 and file.stem.isascii() and file.stem.isdigit():
             shutil.copy2(file,evidence_dest/file.name)
+    flow_dest=data/'fund_flow';flow_dest.mkdir(exist_ok=True)
+    for file in (BASE/'data'/'fund_flow').glob('*.json'):
+        if len(file.stem)==6 and file.stem.isascii() and file.stem.isdigit():
+            shutil.copy2(file,flow_dest/file.name)
     # Mobile first: publish a small tracker index + last 30 calendar days;
     # leave data/signal_tracker.json unchanged, and fetch old months only on demand.
     tracker_source = BASE/'data'/'signal_tracker.json'
