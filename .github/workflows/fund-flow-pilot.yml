@@ -1,9 +1,5 @@
 name: Individual fund flow pilot
 on:
-  pull_request:
-    paths:
-      - scripts/probe_fund_flow.py
-      - .github/workflows/fund-flow-pilot.yml
   workflow_dispatch:
 permissions:
   contents: read
