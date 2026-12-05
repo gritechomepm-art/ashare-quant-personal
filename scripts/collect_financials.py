@@ -3,7 +3,7 @@ import argparse
 import math
 import re
 import baostock as bs
-from core import ROOT, atomic_json, now_cst
+from core import ROOT, atomic_json, now_cst, load_json
 from probe_baostock import checked_frame
 from mainboard_scope import is_mainboard_symbol
 
@@ -53,8 +53,21 @@ def collect(codes):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("codes", nargs="+")
+    parser.add_argument("codes", nargs="*")
+    parser.add_argument("--auto", action="store_true")
     args = parser.parse_args()
+    if args.auto:
+        screen = load_json(ROOT / "screen.json", {})
+        candidates = [str(r.get("code", "")) for r in screen.get("rows", [])
+                      if r.get("entry_signal") is True]
+        candidates += [str(r.get("code", "")) for r in screen.get("rows", [])[:120]]
+        candidates = list(dict.fromkeys(c for c in candidates if re.fullmatch(r"\d{6}", c)))
+        def priority(code):
+            doc = load_json(ROOT / "financials" / (code + ".json"), {})
+            return str(doc.get("asof", ""))
+        args.codes = sorted(candidates, key=priority)[:10]
+    if not args.codes:
+        parser.error("No eligible symbols")
     if len(args.codes) > 10:
         parser.error("Maximum 10 codes per pilot run")
     collect(list(dict.fromkeys(args.codes)))
