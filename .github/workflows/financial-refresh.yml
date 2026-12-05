@@ -36,8 +36,12 @@ jobs:
           today=datetime.now(timezone(timedelta(hours=8))).date().isoformat()
           codes=[p.stem for p in Path('data/financials').glob('*.json') if json.loads(p.read_text()).get('asof')==today]
           assert codes, 'No fresh financial batch'
+          Path('data/financial_em').mkdir(exist_ok=True)
           for code in sorted(codes)[:10]:
-              subprocess.run(['python','scripts/collect_financial_em.py',code],check=True,timeout=75)
+              try:
+                  subprocess.run(['python','scripts/collect_financial_em.py',code],check=True,timeout=75)
+              except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                  print(f'::warning::Supplemental financial collection failed for {code}: {type(exc).__name__}; existing data retained',flush=True)
           PY
       - name: Validate and publish public financial records
         run: |
