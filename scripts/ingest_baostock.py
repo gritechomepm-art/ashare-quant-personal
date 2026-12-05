@@ -10,7 +10,7 @@ from core import ROOT, atomic_json, load_json, now_cst, score_history, normalize
 from probe_baostock import checked_frame
 from mainboard_scope import is_mainboard_symbol
 
-FIELDS = "date,code,open,high,low,close,volume,amount,tradestatus,isST"
+FIELDS = "date,code,open,high,low,close,volume,amount,tradestatus,isST,turn,peTTM,pbMRQ"
 
 
 def normalize_history(frame, code, name, day):
@@ -34,6 +34,13 @@ def normalize_history(frame, code, name, day):
             continue
         bars[d] = {"date": d, "open": round(o, 3), "high": round(h, 3),
                    "low": round(l, 3), "close": round(c, 3), "volume": int(v)}
+        for field, key in (("turn", "turnover_pct"), ("peTTM", "pe_ttm"), ("pbMRQ", "pb_mrq")):
+            try:
+                value = float(r.get(field, ""))
+                if abs(value) < float("inf") and (field != "turn" or value >= 0):
+                    bars[d][key] = value
+            except (TypeError, ValueError):
+                pass
         amounts[d] = amount
     ordered = [bars[d] for d in sorted(bars)][-260:]
     if len(ordered) < 65 or ordered[-1]["date"] != day:
