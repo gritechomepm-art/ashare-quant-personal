@@ -577,7 +577,10 @@ function reviewPanelV232(a,code){
  for(const row of rows.filter(x=>x.code===code).slice(-20).reverse()){
  const line=document.createElement('p');line.className='fine';
  const idx=a.findIndex(x=>x.date===row.date);
- const perf=[1,3,5].map(h=>{const v=idx>=0?a[idx+h]:null;return h+'日 '+(v&&row.close>0?((v.close/row.close-1)*100).toFixed(2)+'%':'待补齐')}).join(' · ');
+ const recorded=Date.parse(row.recordedAt);
+ const first=idx>=0?a[idx+1]:null;
+ const retrospective=!Number.isFinite(recorded)||(first&&recorded>=Date.parse(first.date+'T09:30:00+08:00'));
+ const perf=retrospective?'非前瞻记录，不计入复盘收益':[1,3,5].map(h=>{const v=idx>=0?a[idx+h]:null;return h+'日 '+(v&&row.close>0?((v.close/row.close-1)*100).toFixed(2)+'%':'待补齐')}).join(' · ');
  line.textContent=row.date+' · '+row.reason+' · '+perf;log.append(line);
  }
  }
