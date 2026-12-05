@@ -595,7 +595,7 @@ function reviewPanelV232(a,code){
 }
 async function loadFinancialV232(code,asof){
  const [base,extra]=await Promise.all([loadFinancialSourceV232(code,asof,'financials'),loadFinancialSourceV232(code,asof,'financial_em')]);
- base.push(...extra); base.evidence=await loadEvidenceV232(code,asof); return base;
+ base.push(...extra); [base.evidence,base.fundFlow]=await Promise.all([loadEvidenceV232(code,asof),loadFundFlowV232(code,asof)]); return base;
 }
 async function loadFinancialSourceV232(code,asof,folder){
  try{
@@ -605,6 +605,17 @@ async function loadFinancialSourceV232(code,asof,folder){
   if(doc.code!==code||!Array.isArray(doc.records))return [];
   const records=doc.records.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.pubDate)&&x.pubDate<=asof&&x.statDate<=x.pubDate).sort((a,b)=>b.statDate.localeCompare(a.statDate)||b.pubDate.localeCompare(a.pubDate));
   records.dividends=doc.dividends; records.dividendAsOf=doc.dividendAsOf; return records;
+ }catch{return []}
+}
+async function loadFundFlowV232(code,asof){
+ try{
+  const res=await fetch('./data/fund_flow/'+code+'.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if(!res.ok)return [];
+  const d=await res.json();
+  if(d.code!==code||!Array.isArray(d.records))return [];
+  const rows=d.records.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.date<=asof&&[x.main,x.large,x.super].every(Number.isFinite)).sort((a,b)=>a.date.localeCompare(b.date));
+  if(new Set(rows.map(x=>x.date)).size!==rows.length)return [];
+  return rows;
  }catch{return []}
 }
 async function loadEvidenceV232(code,asof){
@@ -670,6 +681,9 @@ function analysisCardV232(a,code,source='',financial=[]){
  const em=financial.find(x=>x.type==='em_profit'),eq=financial.find(x=>x.type==='em_quarter'),ec=financial.find(x=>x.type==='em_cash');
  const yieldPct=dividendYieldV232(financial,p.date,p.close);
  const evidence=financial.evidence||[];
+ const flow=financial.fundFlow||[],latestFlow=flow.at(-1),fresh=latestFlow?.date===p.date;
+ const five=fresh&&flow.length>=5?flow.slice(-5).reduce((s,x)=>s+x.main,0):NaN;
+ const outDays=fresh&&flow.length>=20?flow.slice(-20).filter(x=>x.large<0).length:NaN;
  const decision=decisionV232({rise,rsi:r6,stage:evidenceStageV232(evidence),profitYoY:Number.isFinite(em?.PARENT_NETPROFIT_YOY)?em.PARENT_NETPROFIT_YOY:Number.isFinite(growth?.YOYPNI)?growth.YOYPNI*100:NaN,pe:p.pe_ttm,pb:p.pb_mrq,yieldPct});
  const stateLabel=x=>({red:'差（红）',yellow:'中性（黄）',green:'佳（绿）',unknown:'待核验'})[x];
  const money=v=>Number.isFinite(v)?f(v/1e8)+'亿元':'待核验';
@@ -680,8 +694,10 @@ function analysisCardV232(a,code,source='',financial=[]){
  const quarterYoY=Number.isFinite(eq?.PARENT_NETPROFIT)&&Number.isFinite(priorQuarter?.PARENT_NETPROFIT)&&priorQuarter.PARENT_NETPROFIT!==0?(eq.PARENT_NETPROFIT-priorQuarter.PARENT_NETPROFIT)/Math.abs(priorQuarter.PARENT_NETPROFIT)*100:NaN;
  const emBody='<div class="metric-grid">'+metric('营业总收入',money(em?.TOTAL_OPERATE_INCOME))+metric('营收同比',pct(em?.TOTAL_OPERATE_INCOME_YOY))+metric('累计归母净利润',money(em?.PARENT_NETPROFIT))+metric('归母同比',pct(em?.PARENT_NETPROFIT_YOY))+metric('扣非归母净利润',money(em?.DEDUCT_PARENT_NETPROFIT))+metric('扣非同比',pct(em?.DEDUCT_PARENT_NETPROFIT_YOY))+metric('单季归母净利润',money(eq?.PARENT_NETPROFIT))+metric('单季归母同比',pct(quarterYoY))+metric('经营现金流净额',money(ec?.NETCASH_OPERATE))+metric('经营现金流同比',pct(ec?.NETCASH_OPERATE_YOY))+'</div><p class="fine">东方财富财报：累计 '+period(em)+'；单季 '+period(eq)+'；现金流 '+period(ec)+'。披露日期含更新日期保护。</p>';
  const financialBody=emBody+'<div class="metric-grid">'+metric('主营业务收入（BaoStock口径）',money(profit?.MBRevenue))+metric('净利润（BaoStock口径）',money(profit?.netProfit))+metric('净利润同比',Number.isFinite(growth?.YOYNI)?f(growth.YOYNI*100)+'%':'待核验')+metric('归母净利润同比',Number.isFinite(growth?.YOYPNI)?f(growth.YOYPNI*100)+'%':'待核验')+metric('经营现金流/营业收入',ratio(cashflow?.CFOToOR))+metric('经营现金流/净利润',ratio(cashflow?.CFOToNP))+'</div><p class="fine">现金流报告期：'+period(cashflow)+'；盈利报告期：'+period(profit)+'；成长报告期：'+period(growth)+'。来源：BaoStock 季度接口；不等同于营业总收入或扣非利润。</p>';
+ const wan=v=>Number.isFinite(v)?f(v/10000)+'万元':'待核验';
+ const flowBody='<div class="metric-grid">'+metric('当日主力净流入',wan(fresh?latestFlow.main:NaN))+metric('当日大单净流入',wan(fresh?latestFlow.large:NaN))+metric('当日超大单净流入',wan(fresh?latestFlow.super:NaN))+metric('近5日主力累计净流入',wan(five))+metric('近20日大单净流出天数',Number.isFinite(outDays)?outDays+'/20':'待核验')+metric('北向资金','待核验')+metric('融资资金','待核验')+'</div><p class="fine">东方财富资金流；数据日期：'+escapeHTML(latestFlow?.date||'暂无')+'。'+(fresh?'主力包含大单及超大单，不重复评分。':'数据缺失或非同日，不用于当前判断。')+'</p>';
  const evidenceBody=evidence.length?evidence.map(x=>'<div class="metric"><small>'+escapeHTML(({theme:'题材',equity:'股权',earnings:'业绩原因'})[x.kind])+' · '+escapeHTML(x.date)+'</small><strong>'+escapeHTML(x.title)+'</strong><p class="fine">'+escapeHTML(x.summary)+'</p>'+ (x.kind==='theme'?'<p class="fine">阶段：'+escapeHTML(({production:'量产',sample:'送样',certification:'认证',planning:'规划'})[x.stage]||'待核验')+'；收入占比：'+(Number.isFinite(x.revenuePct)&&x.revenuePct>=0&&x.revenuePct<=100?f(x.revenuePct)+'%':'待核验')+'</p>':'')+'<a href="'+escapeHTML(x.url)+'" target="_blank" rel="noopener noreferrer">正式公告</a></div>').join(''):'<p class="fine">暂无已核验公告。量产、送样、认证、规划、收入占比、股权变动及业绩原因均待核验。</p>';
- return block('01 技术面 · 位置',tech+levels,true)+block('02 基本面','<div class="metric-grid">'+metric('PE-TTM',f(p.pe_ttm))+metric('PB-MRQ',f(p.pb_mrq))+metric('股息率（近12月）',Number.isFinite(yieldPct)?f(yieldPct)+'%':'待核验')+'</div><p class="fine">估值来源：BaoStock 同日未复权日线字段；缺失不沿用旧值。</p>'+financialBody,true)+block('03 题材与股权',evidenceBody)+block('04 资金面',unknown)+block('05 综合判断','<div class="metric-grid">'+metric('位置',stateLabel(decision.position))+metric('逻辑',stateLabel(decision.logic))+metric('资金',stateLabel(decision.funds))+metric('估值',stateLabel(decision.valuation))+'</div><p class="fine">规则结论：'+decision.action+'。仅为分析卡规则提示，不改变原策略；缺失数据不视为绿。以下保留原策略价格参考。</p>',true);
+ return block('01 技术面 · 位置',tech+levels,true)+block('02 基本面','<div class="metric-grid">'+metric('PE-TTM',f(p.pe_ttm))+metric('PB-MRQ',f(p.pb_mrq))+metric('股息率（近12月）',Number.isFinite(yieldPct)?f(yieldPct)+'%':'待核验')+'</div><p class="fine">估值来源：BaoStock 同日未复权日线字段；缺失不沿用旧值。</p>'+financialBody,true)+block('03 题材与股权',evidenceBody)+block('04 资金面',flowBody)+block('05 综合判断','<div class="metric-grid">'+metric('位置',stateLabel(decision.position))+metric('逻辑',stateLabel(decision.logic))+metric('资金',stateLabel(decision.funds))+metric('估值',stateLabel(decision.valuation))+'</div><p class="fine">规则结论：'+decision.action+'。仅为分析卡规则提示，不改变原策略；缺失数据不视为绿。以下保留原策略价格参考。</p>',true);
 }
 function renderHistoryPending(code,err){
  const meta=stockMaster[code]||{},q=market.quotes?.[code];
