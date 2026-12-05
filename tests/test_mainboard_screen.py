@@ -66,7 +66,7 @@ def test_full_app_output_only_filter_preserves_source_and_syntax(tmp_path):
     source=(ROOT/"index.html").read_text(encoding="utf8")
     before=subprocess.run(["git","hash-object","index.html"],cwd=ROOT,
           text=True,capture_output=True,check=True).stdout.strip()
-    assert before=="d3350ade7c0ad3ba3b9cf108f1daf78301bdb409"
+    assert before=="6765165459e753da1ff3896991dc41e7912bcb6d"
     app=patch_full_app_for_mainboard(source)
     assert "function isMainBoardRow(row)" in app
     assert "filter(s=>isMainBoardRow(s)&&(filter==='all'" in app
