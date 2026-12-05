@@ -7,10 +7,10 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 def test_frozen_full_app_is_unchanged_and_published_separately():
-    # Full original application (same origin, same localStorage) is not rewritten.
+    # Owner-approved V2.3.2 analysis UI baseline; preserve same origin and storage.
     source=subprocess.run(["git","hash-object","index.html"],cwd=ROOT,
                           text=True,capture_output=True,check=True).stdout.strip()
-    assert source=="56ea7031da1d3d82b42c768d06210403c446f7cf"
+    assert source=="e2ac8d491f04e404aa030a6cf28eac97a42a6d27"
     src=(ROOT/"scripts/build_site.py").read_text(encoding="utf-8")
     assert "shutil.copy2(BASE/'index.html', site/'app.html')" in src
     assert "shutil.copy2(BASE/'mobile.html', site/'index.html')" in src
