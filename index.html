@@ -602,6 +602,17 @@ async function loadFinancialV232(code,asof){
   return doc.records.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.pubDate)&&x.pubDate<=asof&&x.statDate<=x.pubDate).sort((a,b)=>b.statDate.localeCompare(a.statDate)||b.pubDate.localeCompare(a.pubDate));
  }catch{return []}
 }
+function decisionV232({rise,rsi,profitYoY,stage,flows=[],pe,pb,yieldPct}){
+ const finite=Number.isFinite;
+ const position=finite(rise)&&finite(rsi)?rise>18||rsi>70?'red':rise<10&&rsi<60?'green':'yellow':'unknown';
+ const logic=(finite(profitYoY)&&profitYoY< -30)||stage==='sample-only'?'red':finite(profitYoY)&&profitYoY>0&&stage==='production'?'green':profitYoY===0&&stage==='certification'?'yellow':'unknown';
+ const ins=flows.filter(x=>x==='in').length,outs=flows.filter(x=>x==='out').length;
+ const funds=outs>=3?'red':ins>=3?'green':ins===2&&outs===2?'yellow':'unknown';
+ const valuation=(finite(pe)&&pe>40)||(finite(pb)&&pb>4)?'red':finite(pe)&&finite(pb)&&finite(yieldPct)&&pe>0&&pe<20&&pb>0&&pb<2&&yieldPct>2?'green':finite(pe)&&pe>=20&&pe<=40?'yellow':'unknown';
+ const states=[position,logic,funds,valuation],red=states.filter(x=>x==='red').length,green=states.filter(x=>x==='green').length,yellow=states.filter(x=>x==='yellow').length;
+ const action=red>=2?'跳过':red===1?'等回踩':states.includes('unknown')?'证据不足，待核验':green>=3?'可介入':green===2&&yellow===2?'轻仓观察':'规则未覆盖，待核验';
+ return {position,logic,funds,valuation,action};
+}
 function analysisCardV232(a,code,source='',financial=[]){
  const p=a.at(-1), prev=a.at(-2), n=a.length;
  const ma=k=>valMA(a,n-1,k);
@@ -630,10 +641,12 @@ function analysisCardV232(a,code,source='',financial=[]){
  const tech='<div class="metric-grid">'+metric('收盘',f(p.close))+metric('日涨跌幅',f(prev?.close>0?(p.close/prev.close-1)*100:NaN)+'%')+metric('距20日低点',f(rise)+'%')+metric('RSI6 / 14',f(r6,1)+' / '+f(r14,1))+[5,10,20,30,60,120,250].map(k=>metric('MA'+k,f(ma(k)))).join('')+metric('近60日最高',f(high))+metric('近20日最低',f(low))+metric('布林上 / 下轨',f(mid+2*sd)+' / '+f(mid-2*sd))+metric('K / D / J',[k,d,3*k-2*d].map(x=>f(x,1)).join(' / '))+metric('MACD DIF / DEA / 柱',[dif,dea,2*(dif-dea)].map(x=>f(x,3)).join(' / '))+metric('MACD状态',macdState)+metric('换手率',Number.isFinite(p.turnover_pct)?f(p.turnover_pct)+'%':'待核验')+metric('日成交量 / 前5日均量',/verified close quote/i.test(source)?'混合来源待核验':f(p.volPrev>0?p.volume/p.volPrev:NaN))+'</div><p class="fine">来源：现有历史日线，截至 '+escapeHTML(p.date)+'。均线及布林带为参考位置，非确定支撑压力；成交量比不是盘中量比。分析卡RSI采用Wilder均值初始化，与原策略初始化不同；不改变策略信号。混合来源日线暂不展示成交量比。</p>';
  const unknown='<p class="fine">尚未接入可核验数据源，不参与综合判断。</p>';
  const profit=financial.find(x=>x.type==='profit'),growth=financial.find(x=>x.type==='growth');
+ const decision=decisionV232({rise,rsi:r6,profitYoY:Number.isFinite(growth?.YOYPNI)?growth.YOYPNI*100:NaN,pe:p.pe_ttm,pb:p.pb_mrq});
+ const stateLabel=x=>({red:'差（红）',yellow:'中性（黄）',green:'佳（绿）',unknown:'待核验'})[x];
  const money=v=>Number.isFinite(v)?f(v/1e8)+'亿元':'待核验';
  const period=x=>x?escapeHTML(x.statDate)+' · 披露 '+escapeHTML(x.pubDate):'暂无已披露数据';
  const financialBody='<div class="metric-grid">'+metric('主营业务收入（BaoStock口径）',money(profit?.MBRevenue))+metric('净利润（BaoStock口径）',money(profit?.netProfit))+metric('净利润同比',Number.isFinite(growth?.YOYNI)?f(growth.YOYNI*100)+'%':'待核验')+metric('归母净利润同比',Number.isFinite(growth?.YOYPNI)?f(growth.YOYPNI*100)+'%':'待核验')+'</div><p class="fine">盈利报告期：'+period(profit)+'；成长报告期：'+period(growth)+'。来源：BaoStock 季度接口；不等同于营业总收入或扣非利润。</p>';
- return block('01 技术面 · 位置',tech+levels,true)+block('02 基本面','<div class="metric-grid">'+metric('PE-TTM',f(p.pe_ttm))+metric('PB-MRQ',f(p.pb_mrq))+metric('股息率','待核验')+'</div><p class="fine">估值来源：BaoStock 同日未复权日线字段；缺失不沿用旧值。</p>'+financialBody,true)+block('03 题材与股权',unknown)+block('04 资金面',unknown)+block('05 综合判断','<div class="metric-grid">'+metric('位置',pos)+metric('逻辑','待核验')+metric('资金','待核验')+metric('估值','待核验')+'</div><p class="fine">证据不完整，不生成介入结论。以下保留原策略价格参考。</p>',true);
+ return block('01 技术面 · 位置',tech+levels,true)+block('02 基本面','<div class="metric-grid">'+metric('PE-TTM',f(p.pe_ttm))+metric('PB-MRQ',f(p.pb_mrq))+metric('股息率','待核验')+'</div><p class="fine">估值来源：BaoStock 同日未复权日线字段；缺失不沿用旧值。</p>'+financialBody,true)+block('03 题材与股权',unknown)+block('04 资金面',unknown)+block('05 综合判断','<div class="metric-grid">'+metric('位置',stateLabel(decision.position))+metric('逻辑',stateLabel(decision.logic))+metric('资金',stateLabel(decision.funds))+metric('估值',stateLabel(decision.valuation))+'</div><p class="fine">规则结论：'+decision.action+'。仅为分析卡规则提示，不改变原策略；缺失数据不视为绿。以下保留原策略价格参考。</p>',true);
 }
 function renderHistoryPending(code,err){
  const meta=stockMaster[code]||{},q=market.quotes?.[code];
