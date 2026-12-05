@@ -1,0 +1,38 @@
+name: V2.3.2.1 financial pilot
+on:
+  pull_request:
+    paths:
+      - 'scripts/collect_financials.py'
+      - '.github/workflows/v2321-financial-pilot.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -r requirements.txt
+          pip install baostock==0.9.4
+          mkdir -p data/financials
+          python scripts/collect_financials.py 600480 002532 600089
+      - run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for code in ('600480','002532','600089'):
+              d=json.loads(Path('data/financials',code+'.json').read_text())
+              assert d['code']==code
+              for kind, field in [('profit','netProfit'),('profit','MBRevenue'),('growth','YOYNI')]:
+                  assert any(r['type']==kind and r.get(field) is not None for r in d['records']), (code,field)
+              assert all(r['statDate']<=r['pubDate']<=d['asof'] for r in d['records'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: financial-pilot
+          path: data/financials/*.json
