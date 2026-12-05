@@ -62,9 +62,11 @@ if __name__ == "__main__":
                       if r.get("entry_signal") is True]
         candidates += [str(r.get("code", "")) for r in screen.get("rows", [])[:120]]
         candidates = list(dict.fromkeys(c for c in candidates if re.fullmatch(r"\d{6}", c)))
+        watch = {str(r.get("code", "")) for r in screen.get("rows", []) if r.get("entry_signal") is True}
         def priority(code):
             doc = load_json(ROOT / "financials" / (code + ".json"), {})
-            return str(doc.get("asof", ""))
+            date = str(doc.get("asof", ""))
+            return (0 if code in watch and not date else 1, date)
         args.codes = sorted(candidates, key=priority)[:10]
     if not args.codes:
         parser.error("No eligible symbols")
