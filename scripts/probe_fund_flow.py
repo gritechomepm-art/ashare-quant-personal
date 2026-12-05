@@ -2,8 +2,10 @@ import akshare as ak
 import pandas as pd
 
 def main():
+    import inspect
+    print(ak.__version__, inspect.signature(ak.stock_fund_flow_individual_hist_em), flush=True)
     for code in ("600480", "002532", "600089"):
-        frame = ak.stock_individual_fund_flow(stock=code, market="sh" if code.startswith("6") else "sz")
+        frame = ak.stock_fund_flow_individual_hist_em(stock=code, market="sh" if code.startswith("6") else "sz")
         fields = ["日期", "主力净流入-净额", "大单净流入-净额", "超大单净流入-净额"]
         assert set(fields).issubset(frame.columns), list(frame.columns)
         data = frame[fields].copy()
