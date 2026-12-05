@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - scripts/probe_financial_em.py
+      - scripts/collect_financial_em.py
       - .github/workflows/financial-em-pilot.yml
   workflow_dispatch:
 permissions:
@@ -10,11 +11,15 @@ permissions:
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install akshare==1.20.74
-      - run: python -u scripts/probe_financial_em.py
+      - run: python -u scripts/collect_financial_em.py 600480 002532 600089
+      - uses: actions/upload-artifact@v4
+        with:
+          name: normalized-financial-em
+          path: data/financial_em/*.json
