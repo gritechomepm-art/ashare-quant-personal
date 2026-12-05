@@ -1,0 +1,49 @@
+name: V2.3.2 browser acceptance
+on:
+  pull_request:
+    branches: [main]
+    paths: ['index.html', '.github/workflows/v232-browser.yml']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8765 > /tmp/v232-http.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try {
+              for(const width of [1280,390]){
+                const page=await browser.newPage({viewport:{width,height:844}});
+                await page.goto('http://127.0.0.1:8765/index.html');
+                for(const code of ['600480','002532','600089']){
+                  await page.locator('[data-tab="detail"]').first().click();
+                  await page.locator('#detailCode').fill(code);
+                  await page.locator('#analyzeCode').click();
+                  await page.locator('#detailContent').getByText('01 技术面 · 位置',{exact:true}).waitFor();
+                  await page.locator('[data-v232-q="0"]').check();
+                  await page.locator('[data-v232-save]').click();
+                  assert.match(await page.locator('[data-v232-status]').innerText(),/已保存|已记录/);
+                  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'horizontal overflow');
+                  await page.reload();
+                  await page.locator('[data-tab="detail"]').first().click();
+                  await page.locator('#detailCode').fill(code);
+                  await page.locator('#analyzeCode').click();
+                  await page.locator('[data-v232-q="0"]').waitFor();
+                  assert.ok(await page.locator('[data-v232-q="0"]').isChecked());
+                  console.log('PASS',width,code);
+                }
+                await page.close();
+              }
+            } finally {await browser.close();}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
