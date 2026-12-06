@@ -540,6 +540,8 @@ async function analyze(input){
  $('detailContent').className='empty';$('detailContent').innerHTML='<b>读取历史数据…</b>';
  try{
   const item=await loadHistory(code),a=enrichJS(item.bars),last=a.at(-1),quote=market.quotes?.[code];
+  const financial=await loadFinancialV232(code,last.date);
+  if(resolveStockInput($('detailCode').value)!==code)return;
   const plan=entrySignalJS(a);
   const liveRow={code,asof:last.date,entry_signal:plan.buy,buy_low:plan.buyLow,buy_high:plan.buyHigh,
    ma5:last.ma5,ma10:last.ma10,avg_volume5:last.volPrev};
@@ -558,7 +560,7 @@ async function analyze(input){
   $('detailContent').className='';
   $('detailContent').innerHTML='<div class="barline"><div><div class="readonly">'+escapeHTML(name)+' · '+code+'</div><div style="font-size:26px;font-weight:800;margin:5px 0">'+fmt(last.close)+' <small style="font-size:12px;color:var(--muted)">元 · 最近完整收盘</small></div><div class="fine">日线截至 '+last.date+' · '+(item.adjust==='none'?'不复权':'数据源复权未知')+'</div></div>'+signalTag+'</div>'+
    '<div class="metric-grid"><div class="metric"><small>日线MA5</small><strong>'+fmt(last.ma5)+'</strong></div><div class="metric"><small>日线MA10</small><strong>'+fmt(last.ma10)+'</strong></div><div class="metric"><small>RSI14</small><strong>'+fmt(last.rsi14,1)+'</strong></div><div class="metric"><small>ATR14</small><strong>'+fmt(last.atr14,3)+'</strong></div></div>'+
-   analysisCardV232(a,code,item.source)+liveBox+planBox+graph(a)+'<p class="hint">盘中行情来自腾讯公开行情快照，约5分钟采集一次，不是交易所逐笔推送；实际行情可能延迟。若已有持仓，请在模拟持仓中录入成本和买入日期以查看对应卖出预警。</p>';
+   analysisCardV232(a,code,item.source,financial)+liveBox+planBox+graph(a)+'<p class="hint">盘中行情来自腾讯公开行情快照，约5分钟采集一次，不是交易所逐笔推送；实际行情可能延迟。若已有持仓，请在模拟持仓中录入成本和买入日期以查看对应卖出预警。</p>';
  $('detailContent').append(reviewPanelV232(a,code));
  }catch(e){renderHistoryPending(code,e);}
 }
@@ -591,7 +593,72 @@ function reviewPanelV232(a,code){
  latest.push(row);localStorage.setItem(key,JSON.stringify(latest.slice(-500)));rows=latest.slice(-500);status.textContent='已保存至本机；收益为收盘价变化，非实际交易收益。';render()}catch{status.textContent='本机存储失败，未保存。'}
  };render();return panel;
 }
-function analysisCardV232(a,code,source=''){
+async function loadFinancialV232(code,asof){
+ const [base,extra]=await Promise.all([loadFinancialSourceV232(code,asof,'financials'),loadFinancialSourceV232(code,asof,'financial_em')]);
+ base.push(...extra); [base.evidence,base.fundFlow]=await Promise.all([loadEvidenceV232(code,asof),loadFundFlowV232(code,asof)]); [base.notices,base.margin]=await Promise.all(['notices','margin'].map(folder=>loadDailySupplementV232(code,asof,folder))); return base;
+}
+async function loadFinancialSourceV232(code,asof,folder){
+ try{
+  const response=await fetch('./data/'+folder+'/'+code+'.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return [];
+  const doc=await response.json();
+  if(doc.code!==code||!Array.isArray(doc.records))return [];
+  const records=doc.records.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.pubDate)&&x.pubDate<=asof&&x.statDate<=x.pubDate).sort((a,b)=>b.statDate.localeCompare(a.statDate)||b.pubDate.localeCompare(a.pubDate));
+  records.dividends=doc.dividends; records.dividendAsOf=doc.dividendAsOf; return records;
+ }catch{return []}
+}
+async function loadDailySupplementV232(code,asof,folder){
+ try{
+  const res=await fetch('./data/'+folder+'/'+code+'.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if(!res.ok)return [];
+  const d=await res.json();
+  return d.code===code&&Array.isArray(d.records)?d.records.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.date<=asof).sort((a,b)=>b.date.localeCompare(a.date)):[];
+ }catch{return []}
+}
+async function loadFundFlowV232(code,asof){
+ try{
+  const res=await fetch('./data/fund_flow/'+code+'.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if(!res.ok)return [];
+  const d=await res.json();
+  if(d.code!==code||!Array.isArray(d.records))return [];
+  const rows=d.records.filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.date<=asof&&[x.main,x.large,x.super].every(Number.isFinite)).sort((a,b)=>a.date.localeCompare(b.date));
+  if(new Set(rows.map(x=>x.date)).size!==rows.length)return [];
+  return rows;
+ }catch{return []}
+}
+async function loadEvidenceV232(code,asof){
+ try{
+  const response=await fetch('./data/company_evidence/'+code+'.json',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+  if(!response.ok)return [];
+  const doc=await response.json();
+  if(doc.code!==code||!Array.isArray(doc.records))return [];
+  return doc.records.filter(x=>x&&['theme','equity','earnings'].includes(x.kind)&&typeof x.title==='string'&&typeof x.summary==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)&&x.date<=asof&&typeof x.url==='string'&&/^https:\/\/([^/]+\.)?(cninfo\.com\.cn|sse\.com\.cn|szse\.cn)\//i.test(x.url)).sort((a,b)=>b.date.localeCompare(a.date));
+ }catch{return []}
+}
+function evidenceStageV232(records){
+ const themes=records.filter(x=>x.kind==='theme'&&x.primary===true);
+ if(!themes.length)return undefined;
+ const latest=themes[0];
+ return latest.stage==='production'?'production':latest.stage==='sample'?'sample-only':latest.stage==='certification'?'certification':undefined;
+}
+function dividendYieldV232(financial,day,close){
+ if(!Array.isArray(financial.dividends)||!financial.dividendAsOf||financial.dividendAsOf<day||!(close>0))return NaN;
+ const start=new Date(day+'T00:00:00Z');start.setUTCFullYear(start.getUTCFullYear()-1);
+ const cutoff=start.toISOString().slice(0,10);
+ return financial.dividends.filter(x=>x.date>cutoff&&x.date<=day&&x.payDate<=day&&Number.isFinite(x.cash)).reduce((sum,x)=>sum+x.cash,0)/close*100;
+}
+function decisionV232({rise,rsi,profitYoY,stage,flows=[],pe,pb,yieldPct}){
+ const finite=Number.isFinite;
+ const position=finite(rise)&&finite(rsi)?rise>18||rsi>70?'red':rise<10&&rsi<60?'green':'yellow':'unknown';
+ const logic=(finite(profitYoY)&&profitYoY< -30)||stage==='sample-only'?'red':finite(profitYoY)&&profitYoY>0&&stage==='production'?'green':profitYoY===0&&stage==='certification'?'yellow':'unknown';
+ const ins=flows.filter(x=>x==='in').length,outs=flows.filter(x=>x==='out').length;
+ const funds=outs>=3?'red':ins>=3?'green':ins===2&&outs===2?'yellow':'unknown';
+ const valuation=(finite(pe)&&pe>40)||(finite(pb)&&pb>4)?'red':finite(pe)&&finite(pb)&&finite(yieldPct)&&pe>0&&pe<20&&pb>0&&pb<2&&yieldPct>2?'green':finite(pe)&&pe>=20&&pe<=40?'yellow':'unknown';
+ const states=[position,logic,funds,valuation],red=states.filter(x=>x==='red').length,green=states.filter(x=>x==='green').length,yellow=states.filter(x=>x==='yellow').length;
+ const action=red>=2?'跳过':red===1?'等回踩':states.includes('unknown')?'证据不足，待核验':green>=3?'可介入':green===2&&yellow===2?'轻仓观察':'规则未覆盖，待核验';
+ return {position,logic,funds,valuation,action};
+}
+function analysisCardV232(a,code,source='',financial=[]){
  const p=a.at(-1), prev=a.at(-2), n=a.length;
  const ma=k=>valMA(a,n-1,k);
  const low=Math.min(...a.slice(-20).map(x=>x.low)), high=Math.max(...a.slice(-60).map(x=>x.high));
@@ -600,14 +667,49 @@ function analysisCardV232(a,code,source=''){
  const r6=rsi(6), r14=rsi(14);
  let e12=a[0].close,e26=e12,dea=0,k=50,d=50,dif=0;
  for(let i=0;i<n;i++){let c=a[i].close;e12+=(c-e12)*2/13;e26+=(c-e26)*2/27;dif=e12-e26;dea+=(dif-dea)*2/10;if(i>=8){let w=a.slice(i-8,i+1),lo=Math.min(...w.map(x=>x.low)),hi=Math.max(...w.map(x=>x.high));let rsv=hi>lo?100*(c-lo)/(hi-lo):50;k=(2*k+rsv)/3;d=(2*d+k)/3}}
+ const macdState=dif>dea?(dif<0?'零轴下多头排列':'多头排列'):dif<dea?(dif>0?'零轴上空头排列':'空头排列'):'DIF与DEA重合';
  const mid=ma(20),sd=Math.sqrt(a.slice(-20).reduce((v,x)=>v+(x.close-mid)**2,0)/20);
  const pos=!Number.isFinite(rise)||!Number.isFinite(r6)?'待核验':rise>18||r6>70?'偏高（红）':rise<10&&r6<60?'符合位置阈值（绿）':'中性（黄）';
  const f=(v,d=2)=>Number.isFinite(v)?v.toFixed(d):'待补齐';
  const metric=(name,v)=>'<div class="metric"><small>'+name+'</small><strong>'+v+'</strong></div>';
  const block=(title,body,open=false)=>'<details class="signal-box" '+(open?'open':'')+'><summary style="cursor:pointer;font-weight:700">'+title+'</summary><div style="margin-top:10px">'+body+'</div></details>';
- const tech='<div class="metric-grid">'+metric('收盘',f(p.close))+metric('日涨跌幅',f(prev?.close>0?(p.close/prev.close-1)*100:NaN)+'%')+metric('距20日低点',f(rise)+'%')+metric('RSI6 / 14',f(r6,1)+' / '+f(r14,1))+[5,10,20,30,60,120,250].map(k=>metric('MA'+k,f(ma(k)))).join('')+metric('近60日最高',f(high))+metric('近20日最低',f(low))+metric('布林上 / 下轨',f(mid+2*sd)+' / '+f(mid-2*sd))+metric('K / D / J',[k,d,3*k-2*d].map(x=>f(x,1)).join(' / '))+metric('MACD DIF / DEA / 柱',[dif,dea,2*(dif-dea)].map(x=>f(x,3)).join(' / '))+metric('换手率','待核验')+metric('日成交量 / 前5日均量',/verified close quote/i.test(source)?'混合来源待核验':f(p.volPrev>0?p.volume/p.volPrev:NaN))+'</div><p class="fine">来源：现有历史日线，截至 '+escapeHTML(p.date)+'。均线及布林带为参考位置，非确定支撑压力；成交量比不是盘中量比。分析卡RSI采用Wilder均值初始化，与原策略初始化不同；不改变策略信号。混合来源日线暂不展示成交量比。</p>';
- const unknown='<p class="fine">一期未接入可核验数据源，不参与综合判断。</p>';
- return block('01 技术面 · 位置',tech,true)+block('02 基本面',unknown)+block('03 题材与股权',unknown)+block('04 资金面',unknown)+block('05 综合判断','<div class="metric-grid">'+metric('位置',pos)+metric('逻辑','待核验')+metric('资金','待核验')+metric('估值','待核验')+'</div><p class="fine">证据不完整，不生成介入结论。以下保留原策略价格参考。</p>',true);
+ const recent=a.slice(-60), gaps=[];
+ for(let i=1;i<recent.length;i++){
+  const x=recent[i],y=recent[i-1],later=recent.slice(i+1);
+  if(x.low>y.high){const floor=Math.min(x.low,...later.map(b=>b.low));if(floor>y.high)gaps.push({lo:y.high,hi:floor,date:x.date,kind:'向上缺口'});}
+  if(x.high<y.low){const ceiling=Math.max(x.high,...later.map(b=>b.high));if(ceiling<y.low)gaps.push({lo:ceiling,hi:y.low,date:x.date,kind:'向下缺口'});}
+ }
+ const below=[ma(20),mid-2*sd,low,...gaps.filter(g=>g.hi<=p.close).map(g=>g.hi)].filter(v=>Number.isFinite(v)&&v<p.close).sort((a,b)=>b-a);
+ const above=[ma(20),mid+2*sd,high,...gaps.filter(g=>g.lo>=p.close).map(g=>g.lo)].filter(v=>Number.isFinite(v)&&v>p.close).sort((a,b)=>a-b);
+ const gapText=gaps.length?gaps.slice(-3).reverse().map(g=>g.kind+' '+f(g.lo)+'–'+f(g.hi)+' ('+escapeHTML(g.date)+')').join('；'):'近60日无未完全回补的日线缺口';
+ const levels='<div class="metric-grid">'+metric('最近参考支撑',f(below[0]))+metric('最近参考压力',f(above[0]))+'</div><p class="fine">'+gapText+'。依据MA20、布林带、区间极值及未回补缺口；不复权除权可能形成机械缺口，需核实。不是订单块或真实成交密集区。</p>';
+ const tech='<div class="metric-grid">'+metric('收盘',f(p.close))+metric('日涨跌幅',f(prev?.close>0?(p.close/prev.close-1)*100:NaN)+'%')+metric('距20日低点',f(rise)+'%')+metric('RSI6 / 14',f(r6,1)+' / '+f(r14,1))+[5,10,20,30,60,120,250].map(k=>metric('MA'+k,f(ma(k)))).join('')+metric('近60日最高',f(high))+metric('近20日最低',f(low))+metric('布林上 / 下轨',f(mid+2*sd)+' / '+f(mid-2*sd))+metric('K / D / J',[k,d,3*k-2*d].map(x=>f(x,1)).join(' / '))+metric('MACD DIF / DEA / 柱',[dif,dea,2*(dif-dea)].map(x=>f(x,3)).join(' / '))+metric('MACD状态',macdState)+metric('换手率',Number.isFinite(p.turnover_pct)?f(p.turnover_pct)+'%':'待核验')+metric('日成交量 / 前5日均量',/verified close quote/i.test(source)?'混合来源待核验':f(p.volPrev>0?p.volume/p.volPrev:NaN))+'</div><p class="fine">来源：现有历史日线，截至 '+escapeHTML(p.date)+'。均线及布林带为参考位置，非确定支撑压力；成交量比不是盘中量比。分析卡RSI采用Wilder均值初始化，与原策略初始化不同；不改变策略信号。混合来源日线暂不展示成交量比。</p>';
+ const unknown='<p class="fine">尚未接入可核验数据源，不参与综合判断。</p>';
+ const profit=financial.find(x=>x.type==='profit'),growth=financial.find(x=>x.type==='growth'),cashflow=financial.find(x=>x.type==='cashflow');
+ const em=financial.find(x=>x.type==='em_profit'),eq=financial.find(x=>x.type==='em_quarter'),ec=financial.find(x=>x.type==='em_cash');
+ const yieldPct=dividendYieldV232(financial,p.date,p.close);
+ const evidence=financial.evidence||[];
+ const flow=financial.fundFlow||[],latestFlow=flow.at(-1),fresh=latestFlow?.date===p.date;
+ const five=fresh&&flow.length>=5?flow.slice(-5).reduce((s,x)=>s+x.main,0):NaN;
+ const outDays=fresh&&flow.length>=20?flow.slice(-20).filter(x=>x.large<0).length:NaN;
+ const margin=(financial.margin||[]).find(x=>x.date===p.date&&[x.buy,x.repay,x.balance].every(Number.isFinite));
+ const netMargin=margin?margin.buy-margin.repay:NaN;
+ const flows=[fresh&&latestFlow.main!==0?(latestFlow.main>0?'in':'out'):null,Number.isFinite(netMargin)&&netMargin!==0?(netMargin>0?'in':'out'):null];
+ const decision=decisionV232({rise,rsi:r6,flows,stage:evidenceStageV232(evidence),profitYoY:Number.isFinite(em?.PARENT_NETPROFIT_YOY)?em.PARENT_NETPROFIT_YOY:Number.isFinite(growth?.YOYPNI)?growth.YOYPNI*100:NaN,pe:p.pe_ttm,pb:p.pb_mrq,yieldPct});
+ const stateLabel=x=>({red:'差（红）',yellow:'中性（黄）',green:'佳（绿）',unknown:'待核验'})[x];
+ const money=v=>Number.isFinite(v)?f(v/1e8)+'亿元':'待核验';
+ const period=x=>x?escapeHTML(x.statDate)+' · 披露 '+escapeHTML(x.pubDate):'暂无已披露数据';
+ const ratio=v=>Number.isFinite(v)?f(v*100)+'%':'待核验';
+ const pct=v=>Number.isFinite(v)?f(v)+'%':'待核验';
+ const priorQuarter=eq?financial.find(x=>x.type==='em_quarter'&&x.statDate===(String(Number(eq.statDate.slice(0,4))-1)+eq.statDate.slice(4))):null;
+ const quarterYoY=Number.isFinite(eq?.PARENT_NETPROFIT)&&Number.isFinite(priorQuarter?.PARENT_NETPROFIT)&&priorQuarter.PARENT_NETPROFIT!==0?(eq.PARENT_NETPROFIT-priorQuarter.PARENT_NETPROFIT)/Math.abs(priorQuarter.PARENT_NETPROFIT)*100:NaN;
+ const emBody='<div class="metric-grid">'+metric('营业总收入',money(em?.TOTAL_OPERATE_INCOME))+metric('营收同比',pct(em?.TOTAL_OPERATE_INCOME_YOY))+metric('累计归母净利润',money(em?.PARENT_NETPROFIT))+metric('归母同比',pct(em?.PARENT_NETPROFIT_YOY))+metric('扣非归母净利润',money(em?.DEDUCT_PARENT_NETPROFIT))+metric('扣非同比',pct(em?.DEDUCT_PARENT_NETPROFIT_YOY))+metric('单季归母净利润',money(eq?.PARENT_NETPROFIT))+metric('单季归母同比',pct(quarterYoY))+metric('经营现金流净额',money(ec?.NETCASH_OPERATE))+metric('经营现金流同比',pct(ec?.NETCASH_OPERATE_YOY))+'</div><p class="fine">东方财富财报：累计 '+period(em)+'；单季 '+period(eq)+'；现金流 '+period(ec)+'。披露日期含更新日期保护。</p>';
+ const financialBody=emBody+'<div class="metric-grid">'+metric('主营业务收入（BaoStock口径）',money(profit?.MBRevenue))+metric('净利润（BaoStock口径）',money(profit?.netProfit))+metric('净利润同比',Number.isFinite(growth?.YOYNI)?f(growth.YOYNI*100)+'%':'待核验')+metric('归母净利润同比',Number.isFinite(growth?.YOYPNI)?f(growth.YOYPNI*100)+'%':'待核验')+metric('经营现金流/营业收入',ratio(cashflow?.CFOToOR))+metric('经营现金流/净利润',ratio(cashflow?.CFOToNP))+'</div><p class="fine">现金流报告期：'+period(cashflow)+'；盈利报告期：'+period(profit)+'；成长报告期：'+period(growth)+'。来源：BaoStock 季度接口；不等同于营业总收入或扣非利润。</p>';
+ const wan=v=>Number.isFinite(v)?f(v/10000)+'万元':'待核验';
+ const flowBody='<div class="metric-grid">'+metric('当日主力净流入',wan(fresh?latestFlow.main:NaN))+metric('当日大单净流入',wan(fresh?latestFlow.large:NaN))+metric('当日超大单净流入',wan(fresh?latestFlow.super:NaN))+metric('近5日主力累计净流入',wan(five))+metric('近20日大单净流出天数',Number.isFinite(outDays)?outDays+'/20':'待核验')+metric('北向资金','待核验')+metric('融资净买入',wan(netMargin))+metric('融资余额',wan(margin?.balance))+'</div><p class="fine">东方财富资金流；数据日期：'+escapeHTML(latestFlow?.date||'暂无')+'。'+(fresh?'主力包含大单及超大单，不重复评分。':'数据缺失或非同日，不用于当前判断。')+'</p>';
+ const noticeBody=(financial.notices||[]).slice(0,10).map(x=>'<p class="fine">'+escapeHTML(x.date)+' · '+escapeHTML(x.title||'')+'（公告索引，内容待核验）</p>').join('');
+ const evidenceBody=evidence.length?evidence.map(x=>'<div class="metric"><small>'+escapeHTML(({theme:'题材',equity:'股权',earnings:'业绩原因'})[x.kind])+' · '+escapeHTML(x.date)+'</small><strong>'+escapeHTML(x.title)+'</strong><p class="fine">'+escapeHTML(x.summary)+'</p>'+ (x.kind==='theme'?'<p class="fine">阶段：'+escapeHTML(({production:'量产',sample:'送样',certification:'认证',planning:'规划'})[x.stage]||'待核验')+'；收入占比：'+(Number.isFinite(x.revenuePct)&&x.revenuePct>=0&&x.revenuePct<=100?f(x.revenuePct)+'%':'待核验')+'</p>':'')+'<a href="'+escapeHTML(x.url)+'" target="_blank" rel="noopener noreferrer">正式公告</a></div>').join(''):'<p class="fine">暂无已核验公告。量产、送样、认证、规划、收入占比、股权变动及业绩原因均待核验。</p>';
+ return block('01 技术面 · 位置',tech+levels,true)+block('02 基本面','<div class="metric-grid">'+metric('PE-TTM',f(p.pe_ttm))+metric('PB-MRQ',f(p.pb_mrq))+metric('股息率（近12月）',Number.isFinite(yieldPct)?f(yieldPct)+'%':'待核验')+'</div><p class="fine">估值来源：BaoStock 同日未复权日线字段；缺失不沿用旧值。</p>'+financialBody,true)+block('03 题材与股权',evidenceBody+noticeBody)+block('04 资金面',flowBody)+block('05 综合判断','<div class="metric-grid">'+metric('位置',stateLabel(decision.position))+metric('逻辑',stateLabel(decision.logic))+metric('资金',stateLabel(decision.funds))+metric('估值',stateLabel(decision.valuation))+'</div><p class="fine">规则结论：'+decision.action+'。仅为分析卡规则提示，不改变原策略；缺失数据不视为绿。以下保留原策略价格参考。</p>',true);
 }
 function renderHistoryPending(code,err){
  const meta=stockMaster[code]||{},q=market.quotes?.[code];

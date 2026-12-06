@@ -1,0 +1,79 @@
+name: AShare weekday financial refresh
+on:
+  schedule:
+    - cron: '23 12 * * 1-5'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: ashare-market-publish
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -r requirements.txt
+          pip install baostock==0.9.4 akshare==1.20.74
+          mkdir -p data/financials
+          python scripts/collect_financials.py --auto
+      - name: Collect supplemental statements for current batch
+        run: |
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          from datetime import datetime, timezone, timedelta
+          today=datetime.now(timezone(timedelta(hours=8))).date().isoformat()
+          codes=[p.stem for p in Path('data/financials').glob('*.json') if json.loads(p.read_text()).get('asof')==today]
+          assert codes, 'No fresh financial batch'
+          Path('data/financial_em').mkdir(exist_ok=True)
+          for code in sorted(codes)[:10]:
+              try:
+                  subprocess.run(['python','scripts/collect_financial_em.py',code],check=True,timeout=75)
+              except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+                  print(f'::warning::Supplemental financial collection failed for {code}: {type(exc).__name__}; existing data retained',flush=True)
+          PY
+      - name: Bounded fund flow refresh
+        run: |
+          mkdir -p data/fund_flow
+          timeout 90s python scripts/collect_fund_flow.py --auto || echo '::warning::Fund flow timed out; retained existing records'
+      - name: Refresh disclosure index and margin
+        run: |
+          mkdir -p data/notices data/margin
+          timeout 120s python scripts/collect_disclosure_margin.py || echo '::warning::Disclosure or margin refresh incomplete'
+      - name: Validate and publish public financial records
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for file in list(Path('data/financials').glob('*.json'))+list(Path('data/financial_em').glob('*.json')):
+              d=json.loads(file.read_text())
+              assert d['code']==file.stem and d['records']
+              assert all(r['statDate']<=r['pubDate']<=d['asof'] for r in d['records'])
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add data/financials/ data/financial_em/ data/fund_flow/ data/notices/ data/margin/
+          if ! git diff --cached --quiet; then
+            git commit -m 'data: weekday financial batch [skip ci]'
+            git pull --rebase origin main
+            git push origin HEAD:main
+          else
+            git pull --ff-only origin main
+          fi
+      - run: python scripts/build_site.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4

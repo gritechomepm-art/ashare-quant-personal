@@ -1,0 +1,20 @@
+name: Disclosure and margin schema pilot
+on:
+  pull_request:
+    paths:
+      - scripts/probe_disclosure_margin.py
+      - .github/workflows/disclosure-margin-pilot.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install akshare==1.20.74
+      - run: timeout 120s python -u scripts/probe_disclosure_margin.py
