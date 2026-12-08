@@ -18,6 +18,7 @@ on:
     # two offset slots reduce the chance that a single missed run leaves old EOD data.
     - cron: '37 9 * * 1-5'
     - cron: '17 10 * * 1-5'
+  # 2026-12-08: trigger existing after-close stale-data recovery; schedule unchanged.
   workflow_dispatch:
 permissions:
   contents: write
