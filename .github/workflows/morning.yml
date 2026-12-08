@@ -1,0 +1,61 @@
+name: AShare morning index snapshot
+on:
+  schedule:
+    - cron: '2 2 * * 1-5'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/morning_snapshot.py'
+      - 'tests/test_morning_snapshot.py'
+      - '.github/workflows/morning.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ashare-morning-index
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python -m pip install pytest
+      - run: python -m pytest -q tests/test_morning_snapshot.py
+  snapshot:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect two indices
+        run: python scripts/morning_snapshot.py --output /tmp/morning_snapshot.json
+      - name: Publish only valid same-day snapshots
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! python -c 'import json; import sys; sys.exit(json.load(open("/tmp/morning_snapshot.json"))["status"] != "ok")'; then
+            echo "No valid morning snapshot; client must reject previous dates." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin morning-feed >/dev/null 2>&1; then
+            git fetch --depth=1 origin morning-feed:refs/remotes/origin/morning-feed
+            git checkout -B morning-feed refs/remotes/origin/morning-feed
+            if test -f data/morning_snapshot.json && python -c 'import json,sys; a=json.load(open("data/morning_snapshot.json")); b=json.load(open("/tmp/morning_snapshot.json")); sys.exit(a["date"] != b["date"])'; then
+              exit 0
+            fi
+          else
+            git checkout --orphan morning-feed
+            git rm -r --cached . >/dev/null 2>&1 || true
+          fi
+          mkdir -p data
+          cp /tmp/morning_snapshot.json data/morning_snapshot.json
+          git add data/morning_snapshot.json
+          if ! git diff --cached --quiet; then
+            git commit -m 'data: morning index snapshot'
+            git push origin HEAD:morning-feed
+          fi
