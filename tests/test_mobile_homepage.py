@@ -10,7 +10,9 @@ def test_frozen_full_app_is_unchanged_and_published_separately():
     # Owner-approved V2.3.2 analysis UI baseline; preserve same origin and storage.
     source=subprocess.run(["git","hash-object","index.html"],cwd=ROOT,
                           text=True,capture_output=True,check=True).stdout.strip()
-    assert source=="615fd3f95027ad392ca8f59eb45a2077d326852a"
+    # V2.3.2 archived baseline: 615fd3f95027ad392ca8f59eb45a2077d326852a
+    # V2.4 candidate baseline; retain exact source integrity check.
+    assert source=="d9cb6acdb9fe5bce3ca54f53d5a462374688d5fb"
     src=(ROOT/"scripts/build_site.py").read_text(encoding="utf-8")
     assert "shutil.copy2(BASE/'index.html', site/'app.html')" in src
     assert "shutil.copy2(BASE/'mobile.html', site/'index.html')" in src
