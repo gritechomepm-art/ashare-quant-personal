@@ -49,6 +49,7 @@
 <div class="market-notice">默认按评分展示已完成计算的候选股；切换「收盘确认信号」仅查看正式满足全部日线买入条件的股票。研究评分来自原 Python V1 引擎（MA5、MA10、RSI、ATR、成交量等）。当前筛选覆盖不完整，未覆盖股票不代表没有机会；收盘确认仅表示下一交易日观察，不保证买卖可成交。</div>
 </section>
 <section class="details" id="detail"><div class="hrow"><h2>个股分析</h2><span>日K为历史收盘，快照另行展示</span></div>
+<div class="card"><div class="hrow"><h3>今日早盘大盘环境</h3><span>10:00–10:10 北京时间</span></div><p id="morningStatus" role="status">暂无有效早盘数据</p><p class="hint">仅依据上证指数与深证成指，不代表全市场宽度，不是买入信号。</p></div>
 <div class="card"><div class="formrow"><div class="field"><label for="detailCode">股票代码 / 名称</label><input id="detailCode" class="input" list="stockOptions" placeholder="例如 000708 或 平安银行" autocomplete="off"/></div><button class="btn primary" id="analyzeCode">分析</button><button class="btn soft" id="detailStar">☆ 自选</button></div><div class="divider"></div><div id="detailContent" class="empty"><b>输入股票代码</b>点击分析，读取云端历史日线；没有完整数据会如实提示。</div></div>
 </section>
 <section class="details" id="watch"><div class="hrow"><h2>我的自选股</h2><span>仅存于本机</span></div><div class="card"><div class="formrow"><div class="field"><label for="watchCode">股票代码 / 名称</label><input id="watchCode" class="input" list="stockOptions" placeholder="输入代码或股票名称" autocomplete="off" /></div><button class="btn primary" id="watchAdd">添加</button><button class="btn" id="watchRefresh">刷新行情</button></div><p class="hint" id="watchNote">自选股只保存在本机。盘中行情仅覆盖盘后筛出的高分候选；其他股票仍可查看已发布的日线，不保证有盘中报价。</p><div id="watchList" class="empty"><b>暂无自选股</b>添加股票后，联网即可看到最近采集快照。</div></div></section>
@@ -554,13 +555,28 @@ async function analyze(input){
   const liveBox='<div class="signal-box"><strong>盘中行情与信号：'+liveTag+'</strong>'+
    '<div class="signal-levels"><div><small>最新可用价格</small><b>'+quotePrice+'</b></div><div><small>快照涨跌幅</small><b>'+quoteChange+'</b></div><div><small>收盘买入观察区间</small><b>'+fmt(plan.buyLow)+'–'+fmt(plan.buyHigh)+'</b></div><div><small>快照时间</small><b>'+(quote?escapeHTML(quote.quote_time||market.fetched_at||'未知'):'暂无')+'</b></div></div>'+
    '<p class="fine" style="margin:8px 0 0">'+(live?escapeHTML(liveState.label)+(Number.isFinite(liveState.relativeVolume)?' · 时段量比 '+fmt(liveState.relativeVolume,2):'')+'。盘中信号是预警，不是自动委托。':'当前不是有效盘中报价；非交易时段或快照超过15分钟时，不生成盘中买卖预警。')+'</p></div>';
+  const morning=window.__morningIndexSnapshot;
+  const currentMorning=morning?.date===bjParts().date&&morning.status==='ok';
+  const age=quoteAgeMinutes(quote);
+  const validToday=live&&age>=0&&String(quote?.quote_time||'').slice(0,10)===bjParts().date;
+  const latestScreen=String(screen.asof||screen.date||'');
+  const historyAligned=latestScreen===last.date&&last.date<bjParts().date;
+  let morningDecision='无法判断',morningReason='缺少当天有效早盘快照、实时个股报价或已对齐的盘后日线';
+  if(!/^(600|601|603|605|000|001|002|003)\d{3}$/.test(code)){morningReason='仅支持沪深主板';}
+  else if(currentMorning&&validToday&&historyAligned){
+   if(morning.assessment==='偏弱'){morningDecision='暂不买入';morningReason='早盘指数环境偏弱';}
+   else if(liveState.status==='BUY'&&morning.assessment==='偏强'){morningDecision='符合观察买入条件';morningReason='早盘指数偏强，原有价格、均线和量能条件通过';}
+   else if(liveState.status==='NO_CHASE'){morningDecision='等待回调';morningReason=liveState.label;}
+   else {morningDecision='暂不买入';morningReason=liveState.label+'；早盘环境 '+morning.assessment;}
+  }
+  const morningBox='<div class="signal-box"><strong>V2.4 当日买入评估：'+escapeHTML(morningDecision)+'</strong><p class="fine">'+escapeHTML(morningReason)+'。早盘环境为固定快照，不代表当前指数；实验规则未回测。</p></div>';
   const planBox='<div class="signal-box"><strong>收盘买入策略：'+signalTag+'</strong><div class="fine">'+escapeHTML(reasonText)+'</div>'+
    '<div class="signal-levels"><div><small>参考观察区间</small><b>'+fmt(plan.buyLow)+'–'+fmt(plan.buyHigh)+'</b></div><div><small>参考止损线</small><b>'+fmt(plan.stop)+'</b></div><div><small>参考止盈线</small><b>'+fmt(plan.target)+'</b></div><div><small>信号有效期</small><b>下一交易日</b></div></div>'+
    '<p class="fine" style="margin:8px 0 0">以上价格以最新完整收盘价和ATR计算，不是自动委托价；若次日高开超出观察区间，不追涨。</p></div>';
   $('detailContent').className='';
   $('detailContent').innerHTML='<div class="barline"><div><div class="readonly">'+escapeHTML(name)+' · '+code+'</div><div style="font-size:26px;font-weight:800;margin:5px 0">'+fmt(last.close)+' <small style="font-size:12px;color:var(--muted)">元 · 最近完整收盘</small></div><div class="fine">日线截至 '+last.date+' · '+(item.adjust==='none'?'不复权':'数据源复权未知')+'</div></div>'+signalTag+'</div>'+
    '<div class="metric-grid"><div class="metric"><small>日线MA5</small><strong>'+fmt(last.ma5)+'</strong></div><div class="metric"><small>日线MA10</small><strong>'+fmt(last.ma10)+'</strong></div><div class="metric"><small>RSI14</small><strong>'+fmt(last.rsi14,1)+'</strong></div><div class="metric"><small>ATR14</small><strong>'+fmt(last.atr14,3)+'</strong></div></div>'+
-   analysisCardV232(a,code,item.source,financial)+liveBox+planBox+graph(a)+'<p class="hint">盘中行情来自腾讯公开行情快照，约5分钟采集一次，不是交易所逐笔推送；实际行情可能延迟。若已有持仓，请在模拟持仓中录入成本和买入日期以查看对应卖出预警。</p>';
+   analysisCardV232(a,code,item.source,financial)+morningBox+liveBox+planBox+graph(a)+'<p class="hint">盘中行情来自腾讯公开行情快照，约5分钟采集一次，不是交易所逐笔推送；实际行情可能延迟。若已有持仓，请在模拟持仓中录入成本和买入日期以查看对应卖出预警。</p>';
  $('detailContent').append(reviewPanelV232(a,code));
  }catch(e){renderHistoryPending(code,e);}
 }
@@ -997,6 +1013,22 @@ refreshMarket();loadV2Cohort();loadEntryQualityV22();loadMatchedControlEvidence(
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refreshMarket()});
 setInterval(showStatus,60000);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!PREVIEW)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+})();
+</script>
+<script>
+(async function(){
+ const el=document.getElementById('morningStatus');
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ try {
+  const r=await fetch('https://raw.githubusercontent.com/gritechomepm-art/ashare-quant-personal/morning-feed/data/morning_snapshot.json?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok) return;
+  const d=await r.json();
+  const a=d.indices?.sh000001,b=d.indices?.sz399001;
+  if(d.status!=='ok'||d.date!==today||!['偏强','偏弱','分歧或震荡'].includes(d.assessment)||!a||!b) return;
+  if(![a,b].every(q=>Number.isFinite(q.change_pct)&&typeof q.quote_time==='string'&&q.quote_time.startsWith(today+'T10:')&&Number(q.quote_time.slice(14,16))<=10))return;
+  window.__morningIndexSnapshot=d;
+  el.textContent=d.assessment+'｜上证 '+a.change_pct.toFixed(2)+'%（'+a.quote_time.slice(11,19)+'）｜深证 '+b.change_pct.toFixed(2)+'%（'+b.quote_time.slice(11,19)+'）';
+ } catch(e) { /* unavailable remains visible */ }
 })();
 </script>
 </body></html>

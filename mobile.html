@@ -34,6 +34,7 @@
   <a class="top-link" href="./app.html">完整功能 <svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7M8 7h9v9"/></svg></a>
 </header>
 <main>
+<div class="box"><b>今日早盘大盘环境</b><p id="morningStatus" role="status">暂无有效早盘数据</p><p class="fineprint">北京时间10:00–10:10双指数快照，不代表全市场宽度。个股评估请进入完整功能。</p></div>
   <div class="notice"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 10v6m0-9h.01"/></svg><span>这是已上线的<b>手机首页</b>。<span id="mobileStatus">正在读取最近一次正式发布的收盘研究数据…</span> 行情不是逐笔实时数据，不支持自动下单。自选股、模拟持仓及完整回测请进入「完整功能」。</span></div>
   <div class="hero"><div class="eyebrow" id="screenDateLine">POST-CLOSE RESEARCH · 数据读取中</div><h1>先看信号，<br>再看证据。</h1><p>每日选股仅筛沪深主板（含原中小板002）。把每日筛选和历史验证分开。任何研究结果都不自动修改原策略，也不将评分冒充买入信号。</p><div class="hero-markers"><span>仅沪深主板</span><span>原策略不变</span><span>不允许启用候选规则</span><span>不连接券商</span></div></div>
   <div class="section-title"><h2>上次收盘概况</h2><small id="lastScreenDate">等待更新</small></div>
@@ -178,6 +179,22 @@
   }
   render();
   loadLatestResearch();
+})();
+
+;
+(async function(){
+ const el=document.getElementById('morningStatus');
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ try {
+  const r=await fetch('https://raw.githubusercontent.com/gritechomepm-art/ashare-quant-personal/morning-feed/data/morning_snapshot.json?t='+Date.now(),{cache:'no-store'});
+  if(!r.ok) return;
+  const d=await r.json();
+  const a=d.indices?.sh000001,b=d.indices?.sz399001;
+  if(d.status!=='ok'||d.date!==today||!['偏强','偏弱','分歧或震荡'].includes(d.assessment)||!a||!b) return;
+  if(![a,b].every(q=>Number.isFinite(q.change_pct)&&typeof q.quote_time==='string'&&q.quote_time.startsWith(today+'T10:')&&Number(q.quote_time.slice(14,16))<=10))return;
+  window.__morningIndexSnapshot=d;
+  el.textContent=d.assessment+'｜上证 '+a.change_pct.toFixed(2)+'%（'+a.quote_time.slice(11,19)+'）｜深证 '+b.change_pct.toFixed(2)+'%（'+b.quote_time.slice(11,19)+'）';
+ } catch(e) { /* unavailable remains visible */ }
 })();
 </script>
 </body>
