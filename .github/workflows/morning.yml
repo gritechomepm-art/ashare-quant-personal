@@ -43,11 +43,11 @@ jobs:
           p = Path("/tmp/morning_snapshot.json")
           d = json.loads(p.read_text(encoding="utf-8"))
           with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
-              f.write("## Morning snapshot result\\n")
-              f.write(f"- Date: {d.get('date')}\\n")
-              f.write(f"- Status: {d.get('status')}\\n")
-              f.write(f"- Collected at: {d.get('collected_at')}\\n")
-              f.write(f"- Reason: {d.get('reason', 'n/a')}\\n")
+              f.write("## Morning snapshot result\n")
+              f.write(f"- Date: {d.get('date')}\n")
+              f.write(f"- Status: {d.get('status')}\n")
+              f.write(f"- Collected at: {d.get('collected_at')}\n")
+              f.write(f"- Reason: {d.get('reason', 'n/a')}\n")
           if d.get("status") != "ok":
               raise SystemExit("No valid same-day 10:00-window index snapshot; marked as failure.")
           PY
