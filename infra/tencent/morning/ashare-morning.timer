@@ -1,0 +1,13 @@
+[Unit]
+Description=A-share morning snapshots in Beijing time
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 10:02:00 Asia/Shanghai
+OnCalendar=Mon..Fri *-*-* 10:05:00 Asia/Shanghai
+OnCalendar=Mon..Fri *-*-* 10:08:00 Asia/Shanghai
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+
+[Install]
+WantedBy=timers.target
