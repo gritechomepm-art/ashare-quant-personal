@@ -1,0 +1,12 @@
+[Unit]
+Description=A-share independent 10am index and candidate snapshots
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/share/ashare-morning/run.py
+Environment=GIT_TERMINAL_PROMPT=0
+Environment=PYTHONUNBUFFERED=1
+TimeoutStartSec=150
+NoNewPrivileges=yes
