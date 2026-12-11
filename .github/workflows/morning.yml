@@ -1,7 +1,8 @@
 name: AShare morning index snapshot
 on:
   schedule:
-    - cron: '2 2 * * 1-5'
+    # Beijing 10:02, 10:05 and 10:08. Independent retries inside the strict window.
+    - cron: '2,5,8 2 * * 1-5'
   workflow_dispatch:
   pull_request:
     paths:
@@ -23,7 +24,7 @@ jobs:
       - run: python -m pytest -q tests/test_morning_snapshot.py
   snapshot:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: test
+    # Run independently of tests so dependency installation cannot consume the quote window.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -36,10 +37,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! python -c 'import json; import sys; sys.exit(json.load(open("/tmp/morning_snapshot.json"))["status"] != "ok")'; then
-            echo "No valid morning snapshot; client must reject previous dates." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("/tmp/morning_snapshot.json")
+          d = json.loads(p.read_text(encoding="utf-8"))
+          with open(__import__("os").environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f:
+              f.write("## Morning snapshot result\n")
+              f.write(f"- Date: {d.get('date')}\n")
+              f.write(f"- Status: {d.get('status')}\n")
+              f.write(f"- Collected at: {d.get('collected_at')}\n")
+              f.write(f"- Reason: {d.get('reason', 'n/a')}\n")
+          if d.get("status") != "ok":
+              raise SystemExit("No valid same-day 10:00-window index snapshot; marked as failure.")
+          PY
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if git ls-remote --exit-code --heads origin morning-feed >/dev/null 2>&1; then
@@ -59,3 +70,11 @@ jobs:
             git commit -m 'data: morning index snapshot'
             git push origin HEAD:morning-feed
           fi
+      - name: Preserve snapshot diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: morning-snapshot-diagnostic
+          path: /tmp/morning_snapshot.json
+          if-no-files-found: ignore
+          retention-days: 7

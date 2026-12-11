@@ -8,9 +8,9 @@ from morning_snapshot import CST, evaluate
 
 def quote(symbol, price=101, stamp="20261208100500"):
     fields = [""] * 35
-    fields[2] = symbol[2:]
-    fields[3] = str(price)
-    fields[4] = "100"
+    fields[1] = symbol[2:]
+    fields[2] = str(price)
+    fields[3] = "100"
     fields[30] = stamp
     return 'v_' + symbol + '="' + "~".join(fields) + '";'
 
@@ -63,3 +63,8 @@ def test_late():
 
 def test_weekend():
     assert evaluate(pair(), now(day=6))["status"] == "unavailable"
+
+
+def test_rejects_wrong_symbol_field():
+    raw = pair().replace("~000001~", "~999999~", 1)
+    assert evaluate(raw, now())["status"] == "unavailable"
