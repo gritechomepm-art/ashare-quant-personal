@@ -1,0 +1,69 @@
+{
+  "confirmed_signal_count": 3,
+  "confirmed_signals": [
+    {
+      "atr14": 0.128,
+      "buy_high": 4.812,
+      "buy_low": 4.748,
+      "code": "600006",
+      "entry_status": "BUY_WATCH",
+      "ma10": 4.617,
+      "ma5": 4.666,
+      "name": "东风股份",
+      "rsi14": 52.871,
+      "score": 100,
+      "signal_close": 4.78,
+      "signal_date": "2026-12-15",
+      "volume_ratio": 1.31
+    },
+    {
+      "atr14": 0.049,
+      "buy_high": 2.812,
+      "buy_low": 2.788,
+      "code": "600008",
+      "entry_status": "BUY_WATCH",
+      "ma10": 2.712,
+      "ma5": 2.732,
+      "name": "首创环保",
+      "rsi14": 59.272,
+      "score": 100,
+      "signal_close": 2.8,
+      "signal_date": "2026-12-15",
+      "volume_ratio": 1.26
+    },
+    {
+      "atr14": 0.216,
+      "buy_high": 4.674,
+      "buy_low": 4.566,
+      "code": "600121",
+      "entry_status": "BUY_WATCH",
+      "ma10": 4.339,
+      "ma5": 4.388,
+      "name": "郑州煤电",
+      "rsi14": 57.497,
+      "score": 100,
+      "signal_close": 4.62,
+      "signal_date": "2026-12-15",
+      "volume_ratio": 1.99
+    }
+  ],
+  "coverage": {
+    "covered_count": 170,
+    "eligible_count": 3053,
+    "screen_row_count": 147,
+    "source_screen_status": "partial",
+    "universe_count": 3193
+  },
+  "kind": "AShare verified close observation / not actual trade",
+  "previous_record_sha256": "063ed9e94088876571b0e221d94f59ef791149a0b7942f0f882e436e4c89f749",
+  "provenance_note": "Recorded only after actual EOD data was committed. This is the first verifiable seal time, not a claim of timestamped publication at 15:00.",
+  "record_sha256": "f67a93f3d92a3f96a8b4c541c248200d8bcaafd208f3f3732b3673856b8ee2ab",
+  "schema": 1,
+  "sealed_at_beijing": "2026-12-15T22:47:41+08:00",
+  "sealed_at_utc": "2026-12-15T14:47:41+00:00",
+  "session_date": "2026-12-15",
+  "signal_content_sha256": "dccebbac637bdb878791179973a9137aa4a84e2506fb5443c5075bf27f50108a",
+  "source_main_commit": "4e71ae325907eaae84f205d1c0512710df0866c4",
+  "source_screen_generated_at": "2026-12-15T20:03:22+08:00",
+  "source_screen_sha256": "e7a7857656889e544bb9e6493869c1686637b7afc4b45ea0f002411e96fa5110"
+}
