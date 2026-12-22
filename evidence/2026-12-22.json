@@ -1,0 +1,69 @@
+{
+  "confirmed_signal_count": 3,
+  "confirmed_signals": [
+    {
+      "atr14": 0.895,
+      "buy_high": 16.554,
+      "buy_low": 16.106,
+      "code": "600234",
+      "entry_status": "BUY_WATCH",
+      "ma10": 15.316,
+      "ma5": 15.38,
+      "name": "科新发展",
+      "rsi14": 56.4,
+      "score": 100,
+      "signal_close": 16.33,
+      "signal_date": "2026-12-22",
+      "volume_ratio": 12.96
+    },
+    {
+      "atr14": 0.509,
+      "buy_high": 21.697,
+      "buy_low": 21.443,
+      "code": "600989",
+      "entry_status": "BUY_WATCH",
+      "ma10": 21.182,
+      "ma5": 21.254,
+      "name": "宝丰能源",
+      "rsi14": 59.302,
+      "score": 100,
+      "signal_close": 21.57,
+      "signal_date": "2026-12-22",
+      "volume_ratio": 1.24
+    },
+    {
+      "atr14": 0.303,
+      "buy_high": 13.156,
+      "buy_low": 13.004,
+      "code": "601112",
+      "entry_status": "BUY_WATCH",
+      "ma10": 12.997,
+      "ma5": 13.042,
+      "name": "振石股份",
+      "rsi14": 46.446,
+      "score": 100,
+      "signal_close": 13.08,
+      "signal_date": "2026-12-22",
+      "volume_ratio": 1.4
+    }
+  ],
+  "coverage": {
+    "covered_count": 734,
+    "eligible_count": 3053,
+    "screen_row_count": 606,
+    "source_screen_status": "partial",
+    "universe_count": 3193
+  },
+  "kind": "AShare verified close observation / not actual trade",
+  "previous_record_sha256": "3a586e0d405fe73f8922e9b032f868deb7b1a0606fdc3bd506453156dad5932d",
+  "provenance_note": "Recorded only after actual EOD data was committed. This is the first verifiable seal time, not a claim of timestamped publication at 15:00.",
+  "record_sha256": "0615b7ac388b87ebe8bbcbd9cd40438d08e58a96f1080306513eb4782690ca29",
+  "schema": 1,
+  "sealed_at_beijing": "2026-12-23T07:56:57+08:00",
+  "sealed_at_utc": "2026-12-22T23:56:57+00:00",
+  "session_date": "2026-12-22",
+  "signal_content_sha256": "5273ee8954a2d5b0d42ffd07e5ea65e4390acb9cc545b3d910be691c6fe0ef44",
+  "source_main_commit": "f4220888645b2025558cb0ff69645e8b45aacfcb",
+  "source_screen_generated_at": "2026-12-23T01:50:37+08:00",
+  "source_screen_sha256": "cd91e8492c6d6f34211894311e4712f37aaaf51d2594aec563f4ade62ceb9825"
+}
