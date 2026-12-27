@@ -27,7 +27,7 @@ def evaluate(raw, now):
             continue
         f = body.split("~")
         try:
-            if f[2] != symbol[2:]:
+            if f[1] != symbol[2:]:
                 continue
             stamp = datetime.strptime(f[30], "%Y%m%d%H%M%S").replace(tzinfo=CST)
             price, prev = float(f[3]), float(f[4])
@@ -43,7 +43,7 @@ def evaluate(raw, now):
         except (ValueError, IndexError):
             continue
     if set(result["indices"]) != set(SYMBOLS):
-        result["reason"] = "missing or stale index quote"
+        result["reason"] = "missing or stale index quote; expected Tencent field[1]=symbol and field[30]=source timestamp"
         return result
     changes = [q["change_pct"] for q in result["indices"].values()]
     result["status"] = "ok"
